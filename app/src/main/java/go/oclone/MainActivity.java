@@ -1,7 +1,6 @@
 package go.oclone;
 
 import android.app.Activity;
-import android.app.AlertDialog;
 import android.content.Intent;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
@@ -27,7 +26,6 @@ import android.widget.LinearLayout;
 import android.widget.ListView;
 import android.widget.ProgressBar;
 import android.widget.TextView;
-import android.widget.Toast;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -293,11 +291,17 @@ public class MainActivity extends Activity {
                 ViewGroup.LayoutParams.WRAP_CONTENT));
 
         listView = new ListView(this);
-        listView.setDivider(null);
+        // Latar daftar opak + cacheColorHint transparan: tanpa ini
+        // ListView menggambar bayangan teks baris lama saat scroll
+        // (blinker), apalagi dengan scrolling cache mati seperti
+        // di 0.5.2. Divider opak sewarna latar agar celah antar
+        // kartu tidak memperlihatkan sisa gambar baris sebelumnya.
+        listView.setBackgroundColor(theme.background);
+        listView.setCacheColorHint(android.graphics.Color.TRANSPARENT);
+        listView.setDivider(new android.graphics.drawable.ColorDrawable(
+                theme.background));
         listView.setDividerHeight(dp(8));
-        // Optimisasi scroll: tanpa cache animasi/fokus turunan yang
-        // memicu pengukuran ulang, adapter satu instance didaur ulang.
-        listView.setScrollingCacheEnabled(false);
+        listView.setScrollingCacheEnabled(true);
         listView.setAnimationCacheEnabled(false);
         listView.setItemsCanFocus(false);
         listView.setDescendantFocusability(
@@ -472,8 +476,16 @@ public class MainActivity extends Activity {
         }
     }
 
+    private boolean refreshing;
+    private String lastListSignature = "";
+
     private void refreshClones() {
         if (isFinishing() || isDestroyed() || executor.isShutdown()) return;
+        // Gabungkan refresh yang tumpang tindih (callback service,
+        // onResume, tarik-ke-bawah): notifyDataSetChanged berulang
+        // di tengah scroll membuat daftar berkedip.
+        if (refreshing) return;
+        refreshing = true;
         setLoading(true, "Memuat daftar clone…");
         try {
             executor.execute(() -> {
@@ -534,21 +546,38 @@ public class MainActivity extends Activity {
                         result.addAll(googleClones);
                     }
                     final int userCount = userClones.size();
+                    StringBuilder sig = new StringBuilder();
+                    for (CloneItem item : result) {
+                        sig.append(item.packageName).append('|')
+                                .append(item.room).append('|')
+                                .append(item.label).append(';');
+                    }
+                    final String signature = sig.toString();
                     main.post(() -> {
+                        refreshing = false;
                         if (isFinishing() || isDestroyed()) return;
-                        clones.clear();
-                        clones.addAll(result);
-                        adapter.notifyDataSetChanged();
+                        // Isi sama: jangan gambar ulang daftar, itu
+                        // yang membuat teks berbayang saat digeser.
+                        if (!signature.equals(lastListSignature)) {
+                            lastListSignature = signature;
+                            clones.clear();
+                            clones.addAll(result);
+                            adapter.notifyDataSetChanged();
+                        }
                         setLoading(false, userCount == 0
                                 ? "Belum ada clone. Ketuk Tambah clone untuk mulai."
                                 : userCount + " clone.");
                     });
                 } catch (Throwable e) {
-                    main.post(() -> setLoading(false,
-                            "Gagal memuat daftar clone: " + describe(e)));
+                    main.post(() -> {
+                        refreshing = false;
+                        setLoading(false,
+                                "Gagal memuat daftar clone: " + describe(e));
+                    });
                 }
             });
         } catch (Throwable e) {
+            refreshing = false;
             setLoading(false, "Gagal memuat daftar clone: " + describe(e));
         }
     }
@@ -656,14 +685,13 @@ public class MainActivity extends Activity {
     }
 
     private void confirmDelete(CloneItem item) {
-        new AlertDialog.Builder(this, theme.dialogTheme())
-                .setTitle("Hapus clone " + item.label + "?")
-                .setMessage("Data clone ini di ruang " + item.room
+        // Dialog Material 3 yang sama dengan popup ruang di
+        // Pengaturan, bukan dialog gaya lama.
+        M3.dialog(this, theme, "Hapus clone " + item.label + "?",
+                M3.body(this, theme, "Data clone ini di ruang " + item.room
                         + " akan hilang. Clone lain dan aplikasi aslinya "
-                        + "tidak tersentuh.")
-                .setPositiveButton("Hapus", (dialog, which) -> deleteClone(item))
-                .setNegativeButton("Batal", null)
-                .show();
+                        + "tidak tersentuh."),
+                "Hapus", null, () -> deleteClone(item));
     }
 
     private void deleteClone(CloneItem item) {
@@ -697,7 +725,9 @@ public class MainActivity extends Activity {
     }
 
     private void toast(String message) {
-        Toast.makeText(this, message, Toast.LENGTH_LONG).show();
+        // Snackbar pill gaya Android terbaru, di atas tombol
+        // Tambah clone agar tidak menutupinya.
+        M3.snackbar(this, theme, message, 112);
     }
 
     private class CloneAdapter extends ArrayAdapter<CloneItem> {
@@ -850,6 +880,7 @@ public class MainActivity extends Activity {
             if (convertView == null) {
                 box = new LinearLayout(MainActivity.this);
                 box.setOrientation(LinearLayout.VERTICAL);
+                box.setBackgroundColor(theme.background);
                 box.setPadding(dp(4), dp(16), dp(4), dp(4));
                 View line = new View(MainActivity.this);
                 line.setBackgroundColor(theme.outline);

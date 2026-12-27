@@ -1,7 +1,6 @@
 package go.oclone;
 
 import android.app.Activity;
-import android.app.AlertDialog;
 import android.content.pm.PackageInfo;
 import android.content.res.ColorStateList;
 import android.graphics.Color;
@@ -26,7 +25,6 @@ import android.widget.RadioGroup;
 import android.widget.ScrollView;
 import android.widget.Switch;
 import android.widget.TextView;
-import android.widget.Toast;
 
 import java.io.File;
 import java.util.ArrayList;
@@ -446,96 +444,13 @@ public class SettingsActivity extends Activity {
         return box;
     }
 
-    /**
-     * Dialog gaya Material 3: permukaan membulat 28dp mengikuti tema,
-     * judul 24sp, isi 14sp, tombol aksi teks di kanan bawah dengan
-     * target sentuh 48dp. Warna dari token tema yang kontrasnya
-     * lulus WCAG AA (lihat Theme).
-     */
+    /** Dialog gaya Material 3 bersama (lihat M3). */
     private void showMaterialDialog(String title, LinearLayout content,
                                     String positiveText,
                                     List<CheckBox> checks,
                                     Runnable onPositive) {
-        LinearLayout root = new LinearLayout(this);
-        root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(dp(24), dp(24), dp(24), dp(16));
-        GradientDrawable surface = new GradientDrawable();
-        surface.setColor(theme.surfaceContainer);
-        surface.setCornerRadius(dp(28));
-        root.setBackground(surface);
-
-        TextView titleView = new TextView(this);
-        titleView.setText(title);
-        titleView.setTextSize(24);
-        titleView.setTextColor(theme.onSurface);
-        root.addView(titleView);
-
-        ScrollView scroll = new ScrollView(this);
-        scroll.addView(content);
-        LinearLayout.LayoutParams scrollParams = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT);
-        scrollParams.topMargin = dp(16);
-        root.addView(scroll, scrollParams);
-
-        LinearLayout actions = new LinearLayout(this);
-        actions.setOrientation(LinearLayout.HORIZONTAL);
-        actions.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
-        LinearLayout.LayoutParams actionsParams =
-                new LinearLayout.LayoutParams(
-                        ViewGroup.LayoutParams.MATCH_PARENT,
-                        ViewGroup.LayoutParams.WRAP_CONTENT);
-        actionsParams.topMargin = dp(16);
-        root.addView(actions, actionsParams);
-
-        AlertDialog dialog = new AlertDialog.Builder(this)
-                .setView(root)
-                .create();
-
-        Button cancel = dialogActionButton("Batal");
-        cancel.setOnClickListener(v -> dialog.dismiss());
-        actions.addView(cancel);
-        Button positive = dialogActionButton(positiveText);
-        positive.setOnClickListener(v -> {
-            dialog.dismiss();
-            onPositive.run();
-        });
-        actions.addView(positive);
-
-        if (checks != null) {
-            Runnable update = () -> positive.setEnabled(
-                    !selectedRooms(checks).isEmpty());
-            for (CheckBox check : checks) {
-                check.setOnCheckedChangeListener(
-                        (button, checked) -> update.run());
-            }
-            update.run();
-        }
-
-        dialog.show();
-        if (dialog.getWindow() != null) {
-            dialog.getWindow().setBackgroundDrawable(
-                    new ColorDrawable(Color.TRANSPARENT));
-            int width = Math.min(dp(420),
-                    getResources().getDisplayMetrics().widthPixels - dp(48));
-            dialog.getWindow().setLayout(width,
-                    ViewGroup.LayoutParams.WRAP_CONTENT);
-        }
-    }
-
-    private Button dialogActionButton(String text) {
-        Button button = new Button(this);
-        button.setText(text);
-        button.setTextSize(14);
-        button.setTypeface(Typeface.DEFAULT_BOLD);
-        button.setTextColor(theme.primary);
-        button.setAllCaps(false);
-        button.setMinHeight(dp(48));
-        button.setMinimumHeight(dp(48));
-        button.setPadding(dp(12), 0, dp(12), 0);
-        button.setBackgroundColor(Color.TRANSPARENT);
-        Theme.flat(button);
-        return button;
+        M3.dialog(this, theme, title, content, positiveText, checks,
+                onPositive);
     }
 
     private CheckBox roomCheckBox(int room, String note) {
@@ -543,9 +458,21 @@ public class SettingsActivity extends Activity {
         check.setText("Ruang " + room + note);
         check.setTextSize(16);
         check.setTextColor(theme.onSurface);
+        // Ritme rapat dan presisi: baris tepat 48dp (target sentuh
+        // minimum) tanpa padding bawaan yang membuat jarak antar
+        // checkbox longgar, dan jarak checkbox ke teks tepat 12dp,
+        // sama dengan celah antar baris pilihan.
+        check.setPadding(0, 0, 0, 0);
+        check.setCompoundDrawablePadding(dp(12));
         check.setMinHeight(dp(48));
+        check.setMinimumHeight(dp(48));
+        check.setGravity(Gravity.CENTER_VERTICAL);
         check.setButtonTintList(ColorStateList.valueOf(theme.primary));
         check.setTag(room);
+        // Tanpa margin antar baris: jarak antar checkbox sesempit
+        // target sentuh 48dp, tidak lebih.
+        check.setLayoutParams(new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(48)));
         return check;
     }
 
@@ -692,6 +619,6 @@ public class SettingsActivity extends Activity {
     }
 
     private void toast(String message) {
-        Toast.makeText(this, message, Toast.LENGTH_LONG).show();
+        M3.snackbar(this, theme, message, 24);
     }
 }
