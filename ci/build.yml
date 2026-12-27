@@ -22,12 +22,20 @@ jobs:
           distribution: temurin
           java-version: '21'
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-
+      # Runner ubuntu-latest sudah punya Android SDK pra-instal.
+      # android-actions/setup-android gagal di sini karena menjalankan
+      # `sdkmanager tools` dan paket 'tools' tidak ditemukan.
       - name: Install SDK packages
         run: |
-          sdkmanager --install \
+          ANDROID_HOME="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -path '*/bin/sdkmanager' -type f 2>/dev/null | sort | tail -n 1)"
+          if [ -z "$SDKMANAGER" ]; then
+            echo "sdkmanager tidak ditemukan di $ANDROID_HOME/cmdline-tools" >&2
+            exit 1
+          fi
+          echo "Memakai sdkmanager: $SDKMANAGER"
+          yes | "$SDKMANAGER" --licenses > /dev/null || true
+          "$SDKMANAGER" --install \
             "platforms;android-35" \
             "build-tools;35.0.0" \
             "ndk;29.0.13846066"
