@@ -73,6 +73,9 @@ public class PickerActivity extends Activity {
     private final Map<String, Integer> cloned = new HashMap<>();
     private ItemAdapter adapter;
     private List<Item> candidates = new ArrayList<>();
+    /** Kata pencarian terakhir; dipakai lagi sesudah daftar termuat
+     *  agar ketikan saat memuat tidak terbuang. */
+    private String currentQuery = "";
 
     private static class Item {
         final String label;
@@ -263,15 +266,27 @@ public class PickerActivity extends Activity {
                 ViewGroup.LayoutParams.MATCH_PARENT));
     }
 
+    /**
+     * Pencarian mencocokkan nama aplikasi dan package, tidak peka
+     * huruf besar/kecil dan tanda diakritik. Tiap kata pencarian
+     * harus cocok di nama atau package.
+     */
     private void filter(String queryText) {
-        String query = queryText.trim().toLowerCase();
+        currentQuery = queryText;
+        String query = normalize(queryText.trim());
+        String[] words = query.isEmpty() ? new String[0] : query.split("\\s+");
         shown.clear();
         for (Item item : candidates) {
-            if (query.isEmpty()
-                    || item.label.toLowerCase().contains(query)
-                    || item.packageName.toLowerCase().contains(query)) {
-                shown.add(item);
+            String label = normalize(item.label);
+            String pkg = normalize(item.packageName);
+            boolean match = true;
+            for (String word : words) {
+                if (!label.contains(word) && !pkg.contains(word)) {
+                    match = false;
+                    break;
+                }
             }
+            if (match) shown.add(item);
         }
         adapter.notifyDataSetChanged();
         if (candidates.isEmpty()) {
@@ -284,10 +299,21 @@ public class PickerActivity extends Activity {
         }
     }
 
+    private static String normalize(String text) {
+        if (text == null) return "";
+        String decomposed = java.text.Normalizer.normalize(
+                text, java.text.Normalizer.Form.NFD);
+        return decomposed.replaceAll("\\p{M}", "")
+                .toLowerCase(java.util.Locale.ROOT);
+    }
+
     private Item itemFor(PackageManager pm, ApplicationInfo info) {
         Item cached = ITEM_CACHE.get(info.packageName);
         if (cached != null) return cached;
-        CharSequence label = info.loadLabel(pm);
+        CharSequence label = pm.getApplicationLabel(info);
+        if (label == null || label.toString().equals(info.packageName)) {
+            label = info.loadLabel(pm);
+        }
         Item item = new Item(
                 label != null ? label.toString() : info.packageName,
                 info.packageName,
@@ -332,7 +358,10 @@ public class PickerActivity extends Activity {
                     if (isFinishing() || isDestroyed()) return;
                     candidates = loaded;
                     setLoading(false);
-                    filter("");
+                    // Terapkan kata pencarian yang mungkin sudah
+                    // diketik saat daftar masih dimuat, bukan
+                    // mengosongkannya.
+                    filter(currentQuery);
                 });
             } catch (Throwable e) {
                 main.post(() -> {

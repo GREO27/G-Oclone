@@ -1,0 +1,195 @@
+package go.oclone;
+
+import android.Manifest;
+import android.app.Activity;
+import android.content.pm.PackageInfo;
+import android.content.pm.PackageManager;
+import android.os.Build;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * Izin kontekstual. Di awal aplikasi hanya notifikasi yang diminta,
+ * sekali saja. Izin lain diminta sebelum clone dibuka, hanya yang
+ * dideklarasikan aplikasi clone itu dan belum diberikan ke
+ * G'Oclone. Engine memberi tahu clone bahwa izinnya diberikan,
+ * tetapi akses nyatanya memakai izin host karena clone berbagi
+ * identitas dengan G'Oclone; jadi izin host inilah yang menentukan.
+ * Kelompok paling sensitif (SMS, riwayat panggilan, kalender,
+ * akun, sensor tubuh, telepon) tidak pernah diminta otomatis;
+ * bila clone membutuhkannya, pengguna mengizinkan manual di
+ * Pengaturan. Akses kelola semua file juga tetap manual.
+ */
+final class Permissions {
+
+    private static final int REQUEST_NOTIFICATION = 41;
+    private static final int REQUEST_CLONE = 42;
+    private static final String KEY_NOTIFICATION_ASKED = "notification_asked";
+
+    private static Runnable pendingLaunch;
+
+    private Permissions() {
+    }
+
+    /** Minta izin notifikasi sekali di awal, dengan alasan jelas. */
+    static void maybeRequestNotification(Activity activity, Theme theme) {
+        if (Build.VERSION.SDK_INT < 33) return;
+        if (activity.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
+                == PackageManager.PERMISSION_GRANTED) return;
+        if (Theme.prefs(activity).getBoolean(KEY_NOTIFICATION_ASKED, false)) return;
+        // Tandai sebelum dialog tampil: ditolak atau dibatalkan,
+        // tidak diminta lagi mengganggu di pembukaan berikutnya.
+        Theme.prefs(activity).edit()
+                .putBoolean(KEY_NOTIFICATION_ASKED, true).apply();
+        M3.dialog(activity, theme, "Izinkan notifikasi?",
+                M3.body(activity, theme,
+                        "Notifikasi clone, misalnya pesan masuk, tampil "
+                                + "atas nama G'Oclone. Izinkan agar pesan "
+                                + "clone tidak terlewat. Kamu bisa "
+                                + "mengubahnya kapan pun di Pengaturan."),
+                "Izinkan", null,
+                () -> activity.requestPermissions(
+                        new String[]{Manifest.permission.POST_NOTIFICATIONS},
+                        REQUEST_NOTIFICATION));
+    }
+
+    /**
+     * Sebelum clone dibuka: minta izin relevan yang dideklarasikan
+     * aplikasi clone itu dan belum diberikan ke G'Oclone, dengan
+     * penjelasan izin berlaku untuk semua clone. Ditolak atau
+     * dilewati, clone tetap dibuka.
+     */
+    static void beforeLaunch(Activity activity, Theme theme,
+                             String label, String packageName,
+                             Runnable launch) {
+        List<String> missing = missingPermissions(activity, packageName);
+        if (missing.isEmpty()) {
+            launch.run();
+            return;
+        }
+        StringBuilder names = new StringBuilder();
+        for (String permission : missing) {
+            if (names.length() > 0) names.append(", ");
+            names.append(displayName(permission));
+        }
+        pendingLaunch = launch;
+        M3.dialog(activity, theme, "Izin untuk " + label,
+                M3.body(activity, theme,
+                        "Clone ini memakai: " + names + ". Izin "
+                                + "diberikan ke G'Oclone dan berlaku "
+                                + "untuk semua clone di dalamnya, karena "
+                                + "clone berbagi identitas dengan "
+                                + "G'Oclone. Lewati bila tidak mau; clone "
+                                + "tetap bisa dibuka."),
+                "Izinkan", null,
+                () -> activity.requestPermissions(
+                        missing.toArray(new String[0]), REQUEST_CLONE),
+                () -> {
+                    // Dilewati: clone tetap dibuka.
+                    pendingLaunch = null;
+                    launch.run();
+                });
+    }
+
+    /** Hasil permintaan izin clone: clone dibuka apa pun hasilnya. */
+    static void handleResult(int requestCode) {
+        if (requestCode != REQUEST_CLONE) return;
+        Runnable launch = pendingLaunch;
+        pendingLaunch = null;
+        if (launch != null) launch.run();
+    }
+
+    private static List<String> missingPermissions(Activity activity,
+                                                   String packageName) {
+        List<String> missing = new ArrayList<>();
+        try {
+            PackageInfo info = activity.getPackageManager()
+                    .getPackageInfo(packageName,
+                            PackageManager.GET_PERMISSIONS);
+            if (info.requestedPermissions == null) return missing;
+            Map<String, Boolean> allowed = allowedPermissions();
+            for (String permission : info.requestedPermissions) {
+                if (!allowed.containsKey(permission)) continue;
+                if (missing.contains(permission)) continue;
+                if (activity.checkSelfPermission(permission)
+                        != PackageManager.PERMISSION_GRANTED) {
+                    missing.add(permission);
+                }
+            }
+        } catch (Throwable ignored) {
+            // Package tidak terbaca: jangan halangi clone dibuka.
+            return new ArrayList<>();
+        }
+        return missing;
+    }
+
+    /** Izin yang boleh diminta kontekstual, beserta nama tampilnya. */
+    private static Map<String, Boolean> allowedPermissions() {
+        Map<String, Boolean> allowed = new LinkedHashMap<>();
+        allowed.put(Manifest.permission.CAMERA, true);
+        allowed.put(Manifest.permission.RECORD_AUDIO, true);
+        allowed.put(Manifest.permission.ACCESS_FINE_LOCATION, true);
+        allowed.put(Manifest.permission.ACCESS_COARSE_LOCATION, true);
+        allowed.put(Manifest.permission.READ_CONTACTS, true);
+        if (Build.VERSION.SDK_INT >= 33) {
+            allowed.put(Manifest.permission.READ_MEDIA_IMAGES, true);
+            allowed.put(Manifest.permission.READ_MEDIA_VIDEO, true);
+            allowed.put(Manifest.permission.READ_MEDIA_AUDIO, true);
+            allowed.put(Manifest.permission.POST_NOTIFICATIONS, true);
+            allowed.put(Manifest.permission.NEARBY_WIFI_DEVICES, true);
+        } else {
+            allowed.put(Manifest.permission.READ_EXTERNAL_STORAGE, true);
+        }
+        if (Build.VERSION.SDK_INT <= 28) {
+            allowed.put(Manifest.permission.WRITE_EXTERNAL_STORAGE, true);
+        }
+        if (Build.VERSION.SDK_INT >= 31) {
+            allowed.put(Manifest.permission.BLUETOOTH_CONNECT, true);
+            allowed.put(Manifest.permission.BLUETOOTH_SCAN, true);
+        }
+        if (Build.VERSION.SDK_INT >= 29) {
+            allowed.put(Manifest.permission.ACTIVITY_RECOGNITION, true);
+        }
+        return allowed;
+    }
+
+    private static String displayName(String permission) {
+        switch (permission) {
+            case Manifest.permission.CAMERA:
+                return "kamera";
+            case Manifest.permission.RECORD_AUDIO:
+                return "mikrofon";
+            case Manifest.permission.ACCESS_FINE_LOCATION:
+                return "lokasi persis";
+            case Manifest.permission.ACCESS_COARSE_LOCATION:
+                return "lokasi perkiraan";
+            case Manifest.permission.READ_CONTACTS:
+                return "kontak";
+            case Manifest.permission.READ_MEDIA_IMAGES:
+                return "foto";
+            case Manifest.permission.READ_MEDIA_VIDEO:
+                return "video";
+            case Manifest.permission.READ_MEDIA_AUDIO:
+                return "audio";
+            case Manifest.permission.READ_EXTERNAL_STORAGE:
+                return "file dan media";
+            case Manifest.permission.WRITE_EXTERNAL_STORAGE:
+                return "menulis file";
+            case Manifest.permission.POST_NOTIFICATIONS:
+                return "notifikasi";
+            case Manifest.permission.BLUETOOTH_CONNECT:
+                return "perangkat Bluetooth";
+            case Manifest.permission.BLUETOOTH_SCAN:
+                return "memindai Bluetooth";
+            case Manifest.permission.NEARBY_WIFI_DEVICES:
+                return "perangkat Wi-Fi sekitar";
+            case Manifest.permission.ACTIVITY_RECOGNITION:
+                return "aktivitas fisik";
+            default:
+                return permission;
+        }
+    }
+}

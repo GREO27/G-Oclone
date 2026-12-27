@@ -146,6 +146,12 @@ public class MainActivity extends Activity {
         } catch (Throwable e) {
             setLoading(false, "Mesin clone tidak siap: " + describe(e));
         }
+        // Izin kontekstual: di awal hanya notifikasi, sekali saja.
+        main.postDelayed(() -> {
+            if (!isFinishing() && !isDestroyed()) {
+                Permissions.maybeRequestNotification(this, theme);
+            }
+        }, 600);
         // Jaga-jaga bila callback tidak pernah terpanggil.
         main.postDelayed(() -> {
             if (!isFinishing() && !isDestroyed() && addButton != null && !addButton.isEnabled()) {
@@ -699,7 +705,24 @@ public class MainActivity extends Activity {
         });
     }
 
+    @Override
+    public void onRequestPermissionsResult(int requestCode,
+                                           String[] permissions,
+                                           int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions,
+                grantResults);
+        // Ditolak pun clone tetap dibuka.
+        Permissions.handleResult(requestCode);
+    }
+
     private void launchClone(CloneItem item) {
+        // Izin lain diminta kontekstual sebelum clone dibuka,
+        // hanya yang dideklarasikan aplikasi clone itu.
+        Permissions.beforeLaunch(this, theme, item.label,
+                item.packageName, () -> doLaunchClone(item));
+    }
+
+    private void doLaunchClone(CloneItem item) {
         if (!launching.compareAndSet(false, true)) {
             return;
         }

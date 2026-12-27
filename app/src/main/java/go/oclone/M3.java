@@ -55,6 +55,14 @@ final class M3 {
                        View content, String positiveText,
                        List<android.widget.CheckBox> checks,
                        Runnable onPositive) {
+        dialog(activity, theme, title, content, positiveText, checks,
+                onPositive, null);
+    }
+
+    static void dialog(Activity activity, Theme theme, String title,
+                       View content, String positiveText,
+                       List<android.widget.CheckBox> checks,
+                       Runnable onPositive, Runnable onCancel) {
         LinearLayout root = new LinearLayout(activity);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setPadding(dp(activity, 24), dp(activity, 24),
@@ -93,7 +101,10 @@ final class M3 {
                 .create();
 
         Button cancel = actionButton(activity, theme, "Batal");
-        cancel.setOnClickListener(v -> dialog.dismiss());
+        cancel.setOnClickListener(v -> {
+            dialog.dismiss();
+            if (onCancel != null) onCancel.run();
+        });
         actions.addView(cancel);
         Button positive = actionButton(activity, theme, positiveText);
         positive.setOnClickListener(v -> {
