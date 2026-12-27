@@ -1,0 +1,77 @@
+name: Build G'Oclone APK
+
+permissions:
+  contents: read
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install SDK packages
+        run: |
+          sdkmanager --install \
+            "platforms;android-35" \
+            "build-tools;35.0.0" \
+            "ndk;29.0.13846066"
+
+      # Binary engine files cannot travel through the UTF-8 snapshot push.
+      # Fetch them from the exact audited MaxCloner commit and verify hashes.
+      - name: Fetch pinned binary engine files
+        run: |
+          BASE="https://raw.githubusercontent.com/ashiquesheriefofficial-max/MaxCloner/fd3f410962f24a3ebbb4c26d2ed38f95c58de75e"
+          fetch() { # path sha256
+            mkdir -p "$(dirname "$1")"
+            if [ ! -f "$1" ]; then curl -fsSL --retry 3 "$BASE/$1" -o "$1"; fi
+            echo "$2  $1" | sha256sum -c -
+          }
+          fetch Bcore/src/main/assets/empty.jar 5edb86404046babcb37b8d68b894d9cf2aadcbf67d2c7304038f8de121fde1a6
+          fetch Bcore/src/main/assets/junit.jar 38407cd965efa9a588a128d7aca8c867fdfc513f6686f9187abf458d13260533
+          fetch Bcore/src/main/cpp/Dobby/arm64-v8a/libdobby.a b0128fe5e30b5401859c389703e0515c499e0af5db9d1e4b5e8face672d61cdc
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.14.5'
+
+      - name: Build release APK (debug-signed, arm64)
+        run: |
+          if [ -f gradle/wrapper/gradle-wrapper.jar ]; then
+            chmod +x ./gradlew
+            ./gradlew :app:assembleRelease --no-daemon --stacktrace
+          else
+            gradle :app:assembleRelease --no-daemon --stacktrace
+          fi
+
+      - name: Verify signature and list APK
+        run: |
+          BT="$ANDROID_HOME/build-tools/35.0.0"
+          find app/build/outputs/apk -name "*.apk" -exec ls -la {} \;
+          for apk in $(find app/build/outputs/apk -name "*.apk"); do
+            "$BT/apksigner" verify --verbose --print-certs "$apk"
+            sha256sum "$apk"
+          done
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: GOclone-apk
+          path: app/build/outputs/apk/release/*.apk
+          if-no-files-found: error
