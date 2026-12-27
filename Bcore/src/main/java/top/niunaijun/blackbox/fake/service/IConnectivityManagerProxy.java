@@ -224,6 +224,24 @@ public class IConnectivityManagerProxy extends BinderInvocationStub {
         }
     }
 
+    @ProxyMethod("getNetworkInfoForUid")
+    public static class GetNetworkInfoForUid extends MethodHook {
+        @Override
+        protected Object hook(Object who, Method method, Object[] args) throws Throwable {
+            try {
+                Object result = method.invoke(who, args);
+                if (result != null) {
+                    return result;
+                }
+                Slog.d(TAG, "Creating fallback NetworkInfo for getNetworkInfoForUid");
+                return createNetworkInfo(ConnectivityManager.TYPE_WIFI, 0, "WIFI", "");
+            } catch (Exception e) {
+                Slog.w(TAG, "Error in getNetworkInfoForUid, creating fallback: " + e.getMessage());
+                return createNetworkInfo(ConnectivityManager.TYPE_WIFI, 0, "WIFI", "");
+            }
+        }
+    }
+
     @ProxyMethod("getAllNetworkInfo")
     public static class GetAllNetworkInfo extends MethodHook {
         @Override

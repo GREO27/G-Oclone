@@ -385,14 +385,10 @@ public class SettingsActivity extends Activity {
         LinearLayout box = popupBox();
         box.addView(body("Pilih ruang yang akan dipasang layanan "
                 + "Google Play. Setiap ruang berdiri sendiri, jadi "
-                + "layanan ini dipasang per ruang.
-
-"
+                + "layanan ini dipasang per ruang.\n\n"
                 + "Nama aplikasi tanpa angka di belakangnya berada di "
                 + "ruang 1. Nama dengan angka 1 berada di ruang 2, "
-                + "angka 2 di ruang 3, dan seterusnya.
-
-"
+                + "angka 2 di ruang 3, dan seterusnya.\n\n"
                 + "Ukuran data layanan Google Play sekitar 200–500 MB "
                 + "per ruang. Ukuran pastinya berbeda di setiap HP, "
                 + "tergantung versi layanan Google Play yang terpasang."));
@@ -427,14 +423,10 @@ public class SettingsActivity extends Activity {
     private void showUninstallPopup() {
         LinearLayout box = popupBox();
         box.addView(body("Pilih ruang yang layanan Google Play-nya "
-                + "akan dihapus.
-
-"
+                + "akan dihapus.\n\n"
                 + "Nama aplikasi tanpa angka di belakangnya berada di "
                 + "ruang 1. Nama dengan angka 1 berada di ruang 2, "
-                + "angka 2 di ruang 3, dan seterusnya.
-
-"
+                + "angka 2 di ruang 3, dan seterusnya.\n\n"
                 + "Clone pengguna dan datanya tidak ikut terhapus. "
                 + "Aplikasi clone yang memerlukannya dapat menampilkan "
                 + "peringatan lagi."));
