@@ -90,7 +90,7 @@ public class MainActivity extends Activity {
         try {
             BlackBoxCore.get().addServiceAvailableCallback(() -> main.post(this::refreshClones));
         } catch (Throwable e) {
-            setLoading(false, "Mesin clone tidak siap: " + e.getMessage());
+            setLoading(false, "Mesin clone tidak siap: " + describe(e));
         }
         // Jaga-jaga bila callback tidak pernah terpanggil.
         main.postDelayed(() -> {
@@ -139,7 +139,7 @@ public class MainActivity extends Activity {
             try {
                 BlackBoxCore.get().requestAllFilesAccess(this);
             } catch (Throwable e) {
-                toast("Tidak bisa membuka pengaturan akses file: " + e.getMessage());
+                toast("Tidak bisa membuka pengaturan akses file: " + describe(e));
             }
         });
         root.addView(filesButton);
@@ -237,11 +237,11 @@ public class MainActivity extends Activity {
                 });
             } catch (Throwable e) {
                 main.post(() -> setLoading(false,
-                        "Gagal memuat daftar clone: " + e.getMessage()));
+                        "Gagal memuat daftar clone: " + describe(e)));
             }
         });
         } catch (Throwable e) {
-            setLoading(false, "Gagal memuat daftar clone: " + e.getMessage());
+            setLoading(false, "Gagal memuat daftar clone: " + describe(e));
         }
     }
 
@@ -288,7 +288,7 @@ public class MainActivity extends Activity {
                 });
             } catch (Throwable e) {
                 main.post(() -> setLoading(false,
-                        "Gagal memuat aplikasi: " + e.getMessage()));
+                        "Gagal memuat aplikasi: " + describe(e)));
             }
         });
     }
@@ -318,7 +318,7 @@ public class MainActivity extends Activity {
                 });
             } catch (Throwable e) {
                 main.post(() -> setLoading(false,
-                        "Gagal meng-clone " + item.label + ": " + e.getMessage()));
+                        "Gagal meng-clone " + item.label + ": " + describe(e)));
             }
         });
     }
@@ -332,7 +332,7 @@ public class MainActivity extends Activity {
                 ok = BlackBoxCore.get().launchApk(item.packageName, userId);
             } catch (Throwable e) {
                 ok = false;
-                error = e.getMessage();
+                error = describe(e);
             }
             final boolean launched = ok;
             final String launchError = error;
@@ -363,9 +363,21 @@ public class MainActivity extends Activity {
                 });
             } catch (Throwable e) {
                 main.post(() -> setLoading(false,
-                        "Gagal menghapus clone: " + e.getMessage()));
+                        "Gagal menghapus clone: " + describe(e)));
             }
         });
+    }
+
+    /** Nama kelas exception + rantai cause, agar error di layar memberi bukti. */
+    private static String describe(Throwable e) {
+        StringBuilder sb = new StringBuilder();
+        for (Throwable t = e; t != null; t = t.getCause()) {
+            if (sb.length() > 0) sb.append(" <- ");
+            sb.append(t.getClass().getSimpleName());
+            if (t.getMessage() != null) sb.append(": ").append(t.getMessage());
+            if (t.getCause() == t) break;
+        }
+        return sb.toString();
     }
 
     private void toast(String message) {
