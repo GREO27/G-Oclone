@@ -26,6 +26,11 @@
         </activity>
 
         <activity
+            android:name=".PickerActivity"
+            android:exported="false"
+            android:label="Pilih aplikasi" />
+
+        <activity
             android:name=".SettingsActivity"
             android:exported="false"
             android:label="Pengaturan" />

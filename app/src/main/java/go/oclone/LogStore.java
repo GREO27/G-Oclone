@@ -3,10 +3,13 @@ package go.oclone;
 import android.content.Context;
 
 import java.io.File;
+import java.io.BufferedReader;
+import java.io.FileReader;
 import java.io.FileWriter;
 import java.io.IOException;
 import java.text.SimpleDateFormat;
 import java.util.Date;
+import java.util.ArrayDeque;
 import java.util.Locale;
 
 /**
@@ -52,6 +55,29 @@ final class LogStore {
         } catch (IOException ignored) {
             // Log tidak boleh mengganggu fungsi utama.
         }
+    }
+
+    /** Baris log terakhir, untuk pratinjau di Pengaturan. */
+    static String lastLines(Context context, int count) {
+        File file = file(context);
+        if (!file.exists() || file.length() == 0) return "";
+        ArrayDeque<String> tail = new ArrayDeque<>();
+        try (BufferedReader reader = new BufferedReader(new FileReader(file))) {
+            String line;
+            while ((line = reader.readLine()) != null) {
+                if (line.trim().isEmpty()) continue;
+                tail.addLast(line);
+                while (tail.size() > count) tail.removeFirst();
+            }
+        } catch (IOException ignored) {
+            return "";
+        }
+        StringBuilder sb = new StringBuilder();
+        for (String line : tail) {
+            if (sb.length() > 0) sb.append("\n");
+            sb.append(line);
+        }
+        return sb.toString();
     }
 
     static boolean delete(Context context) {

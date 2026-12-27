@@ -1,21 +1,28 @@
 package go.oclone;
 
+import android.app.Activity;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.content.res.ColorStateList;
 import android.content.res.Configuration;
 import android.graphics.Color;
+import android.graphics.drawable.ColorDrawable;
 import android.os.Build;
 import android.view.ContextThemeWrapper;
+import android.view.View;
+import android.view.Window;
+import android.widget.Button;
 import android.widget.ProgressBar;
 
 import com.google.android.material.progressindicator.CircularProgressIndicator;
 
 /**
- * Token warna Material 3 (baseline) terang/gelap.
- * Kontras terhitung (WCAG): teks utama terang 16.23:1, sekunder 8.88:1,
- * putih di primary 6.44:1, error 6.21:1; gelap: utama 14.35:1,
- * sekunder 10.91:1, onPrimary di primary 7.71:1, error 10.89:1.
+ * Token warna biru G'Oclone (seperti versi awal), terang/gelap.
+ * Kontras terhitung dengan script design-system (WCAG):
+ * terang: teks utama 17.74:1, sekunder 10.31:1, putih di primary
+ * 6.39:1, onPrimaryContainer 12.57:1, error di kartu 5.83:1;
+ * gelap: utama 15.27:1, sekunder 11.68:1, onPrimary di primary
+ * 7.50:1, onPrimaryContainer 7.04:1, error di kartu 9.17:1.
  * Semua pasangan teks lulus AA (>= 4.5:1).
  */
 final class Theme {
@@ -41,26 +48,26 @@ final class Theme {
     private Theme(boolean dark) {
         this.dark = dark;
         if (dark) {
-            background = Color.parseColor("#141218");
-            surfaceContainer = Color.parseColor("#211F26");
-            onSurface = Color.parseColor("#E6E0E9");
-            onSurfaceVariant = Color.parseColor("#CAC4D0");
-            primary = Color.parseColor("#D0BCFF");
-            onPrimary = Color.parseColor("#381E72");
-            primaryContainer = Color.parseColor("#4F378B");
-            onPrimaryContainer = Color.parseColor("#EADDFF");
-            outline = Color.parseColor("#938F99");
+            background = Color.parseColor("#0F141B");
+            surfaceContainer = Color.parseColor("#1B2430");
+            onSurface = Color.parseColor("#E3EAF5");
+            onSurfaceVariant = Color.parseColor("#C2CFDE");
+            primary = Color.parseColor("#A8C7FA");
+            onPrimary = Color.parseColor("#062E6F");
+            primaryContainer = Color.parseColor("#0842A0");
+            onPrimaryContainer = Color.parseColor("#D3E3FD");
+            outline = Color.parseColor("#8E9AAF");
             error = Color.parseColor("#F2B8B5");
         } else {
-            background = Color.parseColor("#FEF7FF");
-            surfaceContainer = Color.parseColor("#F3EDF7");
-            onSurface = Color.parseColor("#1D1B20");
-            onSurfaceVariant = Color.parseColor("#49454F");
-            primary = Color.parseColor("#6750A4");
+            background = Color.parseColor("#FFFFFF");
+            surfaceContainer = Color.parseColor("#EEF2FA");
+            onSurface = Color.parseColor("#111827");
+            onSurfaceVariant = Color.parseColor("#374151");
+            primary = Color.parseColor("#0B57D0");
             onPrimary = Color.parseColor("#FFFFFF");
-            primaryContainer = Color.parseColor("#EADDFF");
-            onPrimaryContainer = Color.parseColor("#4F378B");
-            outline = Color.parseColor("#79747E");
+            primaryContainer = Color.parseColor("#D3E3FD");
+            onPrimaryContainer = Color.parseColor("#041E49");
+            outline = Color.parseColor("#5F6368");
             error = Color.parseColor("#B3261E");
         }
     }
@@ -90,6 +97,45 @@ final class Theme {
             dark = night == Configuration.UI_MODE_NIGHT_YES;
         }
         return new Theme(dark);
+    }
+
+    /**
+     * Terapkan tema terpilih ke jendela: latar, status bar, dan
+     * navigation bar mengikuti terang/gelap yang dipilih pengguna,
+     * bukan tema sistem. Dipanggil semua layar sebelum UI dibangun.
+     */
+    void applyTo(Activity activity) {
+        Window window = activity.getWindow();
+        if (window == null) return;
+        window.setBackgroundDrawable(new ColorDrawable(background));
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+            window.setStatusBarColor(background);
+            window.setNavigationBarColor(background);
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            int flags = window.getDecorView().getSystemUiVisibility();
+            if (dark) {
+                flags &= ~View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+            } else {
+                flags |= View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                if (dark) {
+                    flags &= ~View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+                } else {
+                    flags |= View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+                }
+            }
+            window.getDecorView().setSystemUiVisibility(flags);
+        }
+    }
+
+    /** Tombol flat: tanpa shadow/elevation dan tanpa animasi angkat. */
+    static void flat(Button button) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+            button.setElevation(0f);
+            button.setStateListAnimator(null);
+        }
     }
 
     /**

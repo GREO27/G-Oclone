@@ -49,6 +49,15 @@ public class CloneApp extends Application {
                 }
 
                 @Override
+                public boolean isEnableLauncherActivity() {
+                    // Tanpa splash LauncherActivity engine: activity itu
+                    // menutup dirinya saat resume dan menelan error launch,
+                    // sehingga clone kadang mental kembali ke halaman awal.
+                    // Clone dibuka langsung lewat BActivityManager.
+                    return false;
+                }
+
+                @Override
                 public boolean isUseVpnNetwork() {
                     return false;
                 }

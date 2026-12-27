@@ -2,7 +2,6 @@ package go.oclone;
 
 import android.app.Activity;
 import android.app.AlertDialog;
-import android.app.Dialog;
 import android.content.Intent;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
@@ -13,16 +12,12 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
-import android.text.Editable;
-import android.text.TextWatcher;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
-import android.view.Window;
 import android.widget.ArrayAdapter;
 import android.widget.Button;
-import android.widget.EditText;
 import android.widget.ImageButton;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
@@ -40,6 +35,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 import top.niunaijun.blackbox.BlackBoxCore;
+import top.niunaijun.blackbox.core.GmsCore;
 import top.niunaijun.blackbox.core.system.user.BUserInfo;
 import top.niunaijun.blackbox.entity.pm.InstallResult;
 
@@ -56,8 +52,7 @@ public class MainActivity extends Activity {
 
     /** Cache label+icon per package agar daftar tidak dimuat ulang tiap refresh. */
     private static final Map<String, CloneItem> ITEM_CACHE = new HashMap<>();
-    private static List<CloneItem> candidatesCache;
-    private static long candidatesCacheTime;
+    private static final int REQUEST_PICK = 7;
 
     private Theme theme;
     private int appliedThemeMode = -1;
@@ -71,16 +66,30 @@ public class MainActivity extends Activity {
 
     private int userId = 0;
     private final List<CloneItem> clones = new ArrayList<>();
+    /** Cegah ketukan ganda mengantre launch kedua di executor. */
+    private final java.util.concurrent.atomic.AtomicBoolean launching =
+            new java.util.concurrent.atomic.AtomicBoolean(false);
 
     private static class CloneItem {
         final String label;
         final String packageName;
         final Drawable icon;
+        /** Paket layanan Google dari installGms: kelompok bawah. */
+        final boolean googleService;
+        /** Baris judul kelompok + garis pemisah. */
+        final boolean header;
 
         CloneItem(String label, String packageName, Drawable icon) {
+            this(label, packageName, icon, false, false);
+        }
+
+        CloneItem(String label, String packageName, Drawable icon,
+                  boolean googleService, boolean header) {
             this.label = label;
             this.packageName = packageName;
             this.icon = icon;
+            this.googleService = googleService;
+            this.header = header;
         }
     }
 
@@ -97,6 +106,7 @@ public class MainActivity extends Activity {
         }
         super.onCreate(savedInstanceState);
         theme = Theme.current(this);
+        theme.applyTo(this);
         appliedThemeMode = Theme.mode(this);
         appliedDark = theme.dark;
         try {
@@ -139,7 +149,13 @@ public class MainActivity extends Activity {
         // Tema bisa berubah dari Pengaturan; terapkan tanpa restart manual.
         Theme now = Theme.current(this);
         if (Theme.mode(this) != appliedThemeMode || now.dark != appliedDark) {
-            recreate();
+            // Mulai ulang layar agar tema baru diterapkan penuh,
+            // termasuk bar atas dan status bar.
+            Intent restart = new Intent(this, MainActivity.class);
+            restart.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP
+                    | Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(restart);
+            finish();
             return;
         }
         updateFilesButton();
@@ -171,10 +187,16 @@ public class MainActivity extends Activity {
 
         TextView title = new TextView(this);
         title.setText("G'Oclone");
-        title.setTextSize(24);
+        title.setTextSize(20);
         title.setTypeface(Typeface.DEFAULT_BOLD);
         title.setTextColor(theme.onSurface);
+        title.setGravity(Gravity.CENTER_VERTICAL);
+        title.setBackground(roundedBg(theme.surfaceContainer, 24));
+        title.setPadding(dp(20), 0, dp(20), 0);
         appBar.addView(title, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, dp(48)));
+        View spacer = new View(this);
+        appBar.addView(spacer, new LinearLayout.LayoutParams(
                 0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
         ImageButton overflow = new ImageButton(this);
@@ -202,6 +224,7 @@ public class MainActivity extends Activity {
         filesButton.setTextColor(theme.onPrimaryContainer);
         filesButton.setBackground(roundedBg(theme.primaryContainer, 24));
         filesButton.setMinHeight(dp(48));
+        Theme.flat(filesButton);
         filesButton.setOnClickListener(v -> {
             try {
                 BlackBoxCore.get().requestAllFilesAccess(this);
@@ -241,7 +264,8 @@ public class MainActivity extends Activity {
         addButton.setTextColor(theme.onPrimary);
         addButton.setBackground(roundedBg(theme.primary, 28));
         addButton.setMinHeight(dp(56));
-        addButton.setOnClickListener(v -> showInstalledApps());
+        Theme.flat(addButton);
+        addButton.setOnClickListener(v -> openPicker());
         LinearLayout.LayoutParams addParams = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         addParams.topMargin = dp(12);
@@ -280,14 +304,15 @@ public class MainActivity extends Activity {
         return users.get(0).id;
     }
 
-    private CloneItem itemFor(PackageManager pm, ApplicationInfo info) {
+    private CloneItem itemFor(PackageManager pm, ApplicationInfo info,
+                              boolean googleService) {
         CloneItem cached = ITEM_CACHE.get(info.packageName);
-        if (cached != null) return cached;
+        if (cached != null && cached.googleService == googleService) return cached;
         CharSequence label = info.loadLabel(pm);
         CloneItem item = new CloneItem(
                 label != null ? label.toString() : info.packageName,
                 info.packageName,
-                info.loadIcon(pm));
+                info.loadIcon(pm), googleService, false);
         ITEM_CACHE.put(info.packageName, item);
         return item;
     }
@@ -301,29 +326,39 @@ public class MainActivity extends Activity {
                     userId = ensureUser();
                     List<ApplicationInfo> installed =
                             BlackBoxCore.get().getInstalledApplications(0, userId);
-                    List<CloneItem> result = new ArrayList<>();
+                    List<CloneItem> userClones = new ArrayList<>();
+                    List<CloneItem> googleClones = new ArrayList<>();
                     PackageManager pm = getPackageManager();
                     if (installed != null) {
                         for (ApplicationInfo info : installed) {
                             if (info.packageName.equals(getPackageName())) continue;
-                            // Layanan Google di ruang clone bukan clone pengguna.
-                            if (info.packageName.startsWith("com.google.android.gms")
-                                    || info.packageName.equals("com.google.android.gsf")
-                                    || info.packageName.equals("com.android.vending")) {
-                                continue;
-                            }
-                            result.add(itemFor(pm, info));
+                            boolean google =
+                                    GmsCore.isGoogleAppOrService(info.packageName);
+                            (google ? googleClones : userClones)
+                                    .add(itemFor(pm, info, google));
                         }
                     }
-                    Collections.sort(result, (a, b) -> a.label.compareToIgnoreCase(b.label));
+                    Collections.sort(userClones,
+                            (a, b) -> a.label.compareToIgnoreCase(b.label));
+                    Collections.sort(googleClones,
+                            (a, b) -> a.label.compareToIgnoreCase(b.label));
+                    // Clone pengguna di atas; paket layanan Google tetap
+                    // tampil di kelompok bawah, dipisah garis tipis.
+                    List<CloneItem> result = new ArrayList<>(userClones);
+                    if (!googleClones.isEmpty()) {
+                        result.add(new CloneItem("Layanan Google Play",
+                                "", null, true, true));
+                        result.addAll(googleClones);
+                    }
+                    final int userCount = userClones.size();
                     main.post(() -> {
                         if (isFinishing() || isDestroyed()) return;
                         clones.clear();
                         clones.addAll(result);
                         listView.setAdapter(new CloneAdapter(clones, true));
-                        setLoading(false, clones.isEmpty()
+                        setLoading(false, userCount == 0
                                 ? "Belum ada clone. Ketuk Tambah clone untuk mulai."
-                                : clones.size() + " clone di ruang ini.");
+                                : userCount + " clone di ruang ini.");
                     });
                 } catch (Throwable e) {
                     LogStore.log(this, "Gagal memuat daftar clone: " + describe(e));
@@ -336,115 +371,43 @@ public class MainActivity extends Activity {
         }
     }
 
-    private void showInstalledApps() {
-        setLoading(true, "Memuat aplikasi terpasang…");
-        executor.execute(() -> {
-            try {
-                List<CloneItem> candidates;
-                long now = System.currentTimeMillis();
-                if (candidatesCache != null && now - candidatesCacheTime < 5 * 60 * 1000) {
-                    candidates = candidatesCache;
-                } else {
-                    PackageManager pm = getPackageManager();
-                    List<ApplicationInfo> all = pm.getInstalledApplications(0);
-                    candidates = new ArrayList<>();
-                    for (ApplicationInfo info : all) {
-                        if (info.packageName.equals(getPackageName())) continue;
-                        if (pm.getLaunchIntentForPackage(info.packageName) == null) continue;
-                        candidates.add(itemFor(pm, info));
-                    }
-                    Collections.sort(candidates,
-                            (a, b) -> a.label.compareToIgnoreCase(b.label));
-                    candidatesCache = candidates;
-                    candidatesCacheTime = now;
-                }
-                final List<CloneItem> pickerItems = candidates;
-                main.post(() -> {
-                    if (isFinishing() || isDestroyed()) return;
-                    setLoading(false, clones.isEmpty()
-                            ? "Belum ada clone. Ketuk Tambah clone untuk mulai."
-                            : clones.size() + " clone di ruang ini.");
-                    showPicker(pickerItems);
-                });
-            } catch (Throwable e) {
-                LogStore.log(this, "Gagal memuat aplikasi: " + describe(e));
-                main.post(() -> setLoading(false,
-                        "Gagal memuat aplikasi: " + describe(e)));
+    /** Buka halaman penuh pemilih aplikasi. */
+    private void openPicker() {
+        List<String> userPackages = new ArrayList<>();
+        for (CloneItem item : clones) {
+            if (!item.googleService && !item.header) {
+                userPackages.add(item.packageName);
             }
-        });
+        }
+        String[] clonedPackages =
+                userPackages.toArray(new String[0]);
+        Intent intent = new Intent(this, PickerActivity.class);
+        intent.putExtra(PickerActivity.EXTRA_CLONED, clonedPackages);
+        startActivityForResult(intent, REQUEST_PICK);
     }
 
-    /** Pemilih aplikasi dengan icon + pencarian. */
-    private void showPicker(List<CloneItem> candidates) {
-        LinearLayout content = new LinearLayout(this);
-        content.setOrientation(LinearLayout.VERTICAL);
-        content.setPadding(dp(16), dp(8), dp(16), 0);
-
-        EditText search = new EditText(this);
-        search.setHint("Cari aplikasi");
-        search.setTextSize(16);
-        search.setTextColor(theme.onSurface);
-        search.setHintTextColor(theme.onSurfaceVariant);
-        search.setMinHeight(dp(48));
-        search.setSingleLine(true);
-        content.addView(search);
-
-        ListView pickerList = new ListView(this);
-        pickerList.setDivider(null);
-        pickerList.setDividerHeight(dp(4));
-        content.addView(pickerList, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp(420)));
-
-        List<CloneItem> shown = new ArrayList<>(candidates);
-        CloneAdapter adapter = new CloneAdapter(shown, false);
-        pickerList.setAdapter(adapter);
-
-        AlertDialog dialog = new AlertDialog.Builder(this, theme.dialogTheme())
-                .setTitle("Pilih aplikasi untuk di-clone")
-                .setView(content)
-                .setNegativeButton("Batal", null)
-                .create();
-
-        pickerList.setOnItemClickListener((parent, view, position, id) -> {
-            CloneItem item = shown.get(position);
-            dialog.dismiss();
-            if (isCloned(item.packageName)) {
-                toast(item.label + " sudah ada clone-nya di ruang ini.");
-            } else {
-                installClone(item);
-            }
-        });
-
-        search.addTextChangedListener(new TextWatcher() {
-            @Override
-            public void beforeTextChanged(CharSequence s, int start, int count, int after) {
-            }
-
-            @Override
-            public void onTextChanged(CharSequence s, int start, int before, int count) {
-                String query = s.toString().trim().toLowerCase();
-                shown.clear();
-                for (CloneItem item : candidates) {
-                    if (query.isEmpty()
-                            || item.label.toLowerCase().contains(query)
-                            || item.packageName.toLowerCase().contains(query)) {
-                        shown.add(item);
-                    }
-                }
-                adapter.notifyDataSetChanged();
-            }
-
-            @Override
-            public void afterTextChanged(Editable s) {
-            }
-        });
-
-        dialog.show();
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode != REQUEST_PICK || resultCode != RESULT_OK || data == null) {
+            return;
+        }
+        String packageName = data.getStringExtra(PickerActivity.EXTRA_PACKAGE);
+        String label = data.getStringExtra(PickerActivity.EXTRA_LABEL);
+        if (packageName == null) return;
+        if (isCloned(packageName)) {
+            toast((label != null ? label : packageName)
+                    + " sudah ada clone-nya di ruang ini.");
+            return;
+        }
+        installClone(new CloneItem(
+                label != null ? label : packageName, packageName, null));
     }
 
     private boolean isCloned(String packageName) {
         for (CloneItem item : clones) {
-            if (item.packageName.equals(packageName)) return true;
+            if (!item.googleService && !item.header
+                    && item.packageName.equals(packageName)) return true;
         }
         return false;
     }
@@ -476,72 +439,63 @@ public class MainActivity extends Activity {
         });
     }
 
-    /** Layar loading Material 3 saat clone dibuka: icon aplikasi + indikator. */
-    private Dialog showLaunchLoading(CloneItem item) {
-        Dialog dialog = new Dialog(this, theme.dialogTheme());
-        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
-        dialog.setCancelable(false);
-
-        LinearLayout content = new LinearLayout(this);
-        content.setOrientation(LinearLayout.VERTICAL);
-        content.setGravity(Gravity.CENTER_HORIZONTAL);
-        content.setBackground(roundedBg(theme.surfaceContainer, 28));
-        content.setPadding(dp(32), dp(32), dp(32), dp(32));
-
-        ImageView icon = new ImageView(this);
-        icon.setImageDrawable(item.icon);
-        icon.setContentDescription(item.label);
-        content.addView(icon, new LinearLayout.LayoutParams(dp(64), dp(64)));
-
-        ProgressBar indicator = Theme.loadingIndicator(this, theme.primary);
-        LinearLayout.LayoutParams indicatorParams =
-                new LinearLayout.LayoutParams(dp(40), dp(40));
-        indicatorParams.topMargin = dp(20);
-        content.addView(indicator, indicatorParams);
-
-        TextView text = new TextView(this);
-        text.setText("Membuka " + item.label + "…");
-        text.setTextSize(16);
-        text.setTextColor(theme.onSurface);
-        text.setGravity(Gravity.CENTER);
-        text.setPadding(0, dp(16), 0, 0);
-        content.addView(text);
-
-        dialog.setContentView(content);
-        Window window = dialog.getWindow();
-        if (window != null) {
-            window.setBackgroundDrawableResource(android.R.color.transparent);
-        }
-        dialog.show();
-        return dialog;
-    }
-
     private void launchClone(CloneItem item) {
-        Dialog loading = showLaunchLoading(item);
+        if (!launching.compareAndSet(false, true)) {
+            LogStore.log(this, "Ketukan buka clone diabaikan, launch lain berjalan: "
+                    + item.packageName);
+            return;
+        }
         LogStore.log(this, "Clone dibuka: " + item.packageName);
+        setLoading(false, "Membuka clone " + item.label + "…");
         executor.execute(() -> {
-            boolean ok;
+            boolean ok = false;
             String error = null;
-            try {
-                ok = BlackBoxCore.get().launchApk(item.packageName, userId);
-            } catch (Throwable e) {
-                ok = false;
-                error = describe(e);
+            // launchApk mengembalikan false bila launch intent tidak
+            // ditemukan, dan service engine bisa belum siap sesudah
+            // proses host baru hidup. Coba ulang terbatas, catat tiap
+            // percobaan, jangan diam-diam mental ke halaman awal.
+            for (int attempt = 1; attempt <= 3 && !ok; attempt++) {
+                try {
+                    BlackBoxCore core = BlackBoxCore.get();
+                    if (!core.isServicesAvailable()) {
+                        core.areServicesAvailable();
+                        core.waitForServicesAvailable(2000);
+                    }
+                    ok = core.launchApk(item.packageName, userId);
+                    error = ok ? null
+                            : "launch intent tidak ditemukan atau service belum siap";
+                } catch (Throwable e) {
+                    ok = false;
+                    error = describe(e);
+                }
+                LogStore.log(this, "Percobaan buka clone " + item.packageName
+                        + " ke-" + attempt + ": " + (ok ? "berhasil" : "gagal"
+                        + (error != null ? " (" + error + ")" : "")));
+                if (!ok && attempt < 3) {
+                    try {
+                        Thread.sleep(700);
+                    } catch (InterruptedException ie) {
+                        Thread.currentThread().interrupt();
+                        break;
+                    }
+                }
             }
             final boolean launched = ok;
             final String launchError = error;
-            main.postDelayed(() -> {
-                if (loading.isShowing()) loading.dismiss();
+            launching.set(false);
+            main.post(() -> {
                 if (isFinishing() || isDestroyed()) return;
                 setLoading(false, launched
                         ? "Clone " + item.label + " dibuka."
                         : "Clone " + item.label + " gagal dibuka"
-                                + (launchError != null ? ": " + launchError : "."));
+                                + (launchError != null ? ": " + launchError : ".")
+                                + " Coba ketuk lagi.");
                 if (!launched) {
+                    toast("Clone " + item.label + " gagal dibuka. Coba ketuk lagi.");
                     LogStore.log(this, "Clone gagal dibuka " + item.packageName
                             + (launchError != null ? ": " + launchError : ""));
                 }
-            }, launched ? 600 : 0);
+            });
         });
     }
 
@@ -597,6 +551,23 @@ public class MainActivity extends Activity {
             this.cloneList = cloneList;
         }
 
+        @Override
+        public int getViewTypeCount() {
+            return 2;
+        }
+
+        @Override
+        public int getItemViewType(int position) {
+            CloneItem item = getItem(position);
+            return item != null && item.header ? 1 : 0;
+        }
+
+        @Override
+        public boolean isEnabled(int position) {
+            CloneItem item = getItem(position);
+            return item == null || !item.header;
+        }
+
         private class Holder {
             ImageView icon;
             TextView label;
@@ -608,6 +579,9 @@ public class MainActivity extends Activity {
         @Override
         public View getView(int position, View convertView, ViewGroup parent) {
             CloneItem item = getItem(position);
+            if (item != null && item.header) {
+                return headerView(item, convertView);
+            }
             Holder holder;
             if (convertView == null) {
                 holder = new Holder();
@@ -656,20 +630,52 @@ public class MainActivity extends Activity {
             boolean already = !cloneList && isCloned(item.packageName);
             holder.label.setText(already ? item.label + " (sudah ada clone)" : item.label);
             holder.pkg.setText(item.packageName);
-            holder.delete.setVisibility(cloneList ? View.VISIBLE : View.GONE);
+            holder.delete.setVisibility(
+                    cloneList && !item.googleService ? View.VISIBLE : View.GONE);
             holder.delete.setContentDescription("Hapus clone " + item.label);
             holder.delete.setOnClickListener(v -> confirmDelete(item));
             if (cloneList) {
                 holder.row.setOnClickListener(v -> launchClone(item));
-                holder.row.setOnLongClickListener(v -> {
-                    confirmDelete(item);
-                    return true;
-                });
+                if (item.googleService) {
+                    holder.row.setOnLongClickListener(null);
+                } else {
+                    holder.row.setOnLongClickListener(v -> {
+                        confirmDelete(item);
+                        return true;
+                    });
+                }
             } else {
                 holder.row.setOnClickListener(null);
                 holder.row.setOnLongClickListener(null);
             }
             return convertView;
+        }
+
+        /** Garis tipis + label kelompok layanan Google. */
+        private View headerView(CloneItem item, View convertView) {
+            LinearLayout box;
+            TextView label;
+            if (convertView == null) {
+                box = new LinearLayout(MainActivity.this);
+                box.setOrientation(LinearLayout.VERTICAL);
+                box.setPadding(dp(4), dp(16), dp(4), dp(4));
+                View line = new View(MainActivity.this);
+                line.setBackgroundColor(theme.outline);
+                box.addView(line, new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, Math.max(1, dp(1))));
+                label = new TextView(MainActivity.this);
+                label.setTextSize(14);
+                label.setTypeface(Typeface.DEFAULT_BOLD);
+                label.setTextColor(theme.primary);
+                label.setPadding(0, dp(12), 0, 0);
+                box.addView(label);
+                box.setTag(label);
+            } else {
+                box = (LinearLayout) convertView;
+                label = (TextView) box.getTag();
+            }
+            label.setText(item.label);
+            return box;
         }
     }
 }

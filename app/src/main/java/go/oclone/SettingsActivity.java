@@ -2,12 +2,15 @@ package go.oclone;
 
 import android.app.Activity;
 import android.content.Intent;
+import android.content.pm.PackageInfo;
+import android.content.res.ColorStateList;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.text.TextUtils;
 import android.text.method.LinkMovementMethod;
 import android.util.TypedValue;
 import android.view.Gravity;
@@ -51,6 +54,7 @@ public class SettingsActivity extends Activity {
     private Button gmsButton;
     private ProgressBar gmsProgress;
     private TextView logStatus;
+    private TextView logPreview;
 
     private int dp(int value) {
         return (int) TypedValue.applyDimension(
@@ -65,6 +69,7 @@ public class SettingsActivity extends Activity {
         }
         super.onCreate(savedInstanceState);
         theme = Theme.current(this);
+        theme.applyTo(this);
         buildUi();
         try {
             BlackBoxCore.get().onAfterMainActivityOnCreate(this);
@@ -104,14 +109,17 @@ public class SettingsActivity extends Activity {
         button.setText(text);
         button.setTextSize(14);
         button.setTextColor(theme.onPrimaryContainer);
-        button.setMinHeight(dp(48));
+        button.setMinHeight(dp(56));
+        button.setPadding(dp(16), dp(12), dp(16), dp(12));
+        button.setIncludeFontPadding(false);
         button.setAllCaps(false);
+        Theme.flat(button);
         GradientDrawable bg = new GradientDrawable();
         bg.setColor(theme.primaryContainer);
         bg.setCornerRadius(dp(24));
         button.setBackground(bg);
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(56));
         params.topMargin = dp(8);
         button.setLayoutParams(params);
         return button;
@@ -120,6 +128,8 @@ public class SettingsActivity extends Activity {
     private void buildUi() {
         ScrollView scroll = new ScrollView(this);
         scroll.setBackgroundColor(theme.background);
+        scroll.setClipToPadding(false);
+        scroll.setFillViewport(true);
 
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
@@ -144,6 +154,7 @@ public class SettingsActivity extends Activity {
             radio.setTextSize(16);
             radio.setTextColor(theme.onSurface);
             radio.setMinHeight(dp(48));
+            radio.setButtonTintList(ColorStateList.valueOf(theme.primary));
             radio.setId(i);
             radio.setChecked(i == currentMode);
             themeGroup.addView(radio);
@@ -158,12 +169,9 @@ public class SettingsActivity extends Activity {
 
         // --- Layanan Google Play ---
         root.addView(sectionTitle("Layanan Google Play"));
-        root.addView(body("Ruang clone awalnya tidak punya layanan Google Play. "
-                + "Aplikasi clone seperti WhatsApp memeriksanya di dalam ruang clone, "
-                + "jadi muncul notifikasi bahwa layanan itu tidak ada, walaupun di HP "
-                + "sebenarnya ada. Pasang layanan Google Play ke ruang clone agar "
-                + "pemeriksaan itu lolos. Login Google di dalam clone tetap tidak "
-                + "dijamin berhasil."));
+        root.addView(body("Memasang layanan Google Play ke ruang clone. "
+                + "Diperlukan aplikasi clone yang memeriksanya, misalnya WhatsApp. "
+                + "Login akun Google di dalam clone tidak dijamin berhasil."));
         gmsStatus = body("");
         gmsStatus.setPadding(0, dp(8), 0, 0);
         root.addView(gmsStatus);
@@ -174,7 +182,7 @@ public class SettingsActivity extends Activity {
         gmsButton = tonalButton("Pasang layanan Google Play");
         gmsButton.setOnClickListener(v -> installGms());
         LinearLayout.LayoutParams gmsButtonParams = new LinearLayout.LayoutParams(
-                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+                0, dp(56), 1f);
         gmsButtonParams.topMargin = dp(8);
         gmsRow.addView(gmsButton, gmsButtonParams);
         gmsProgress = Theme.loadingIndicator(this, theme.primary);
@@ -183,12 +191,16 @@ public class SettingsActivity extends Activity {
                 new LinearLayout.LayoutParams(dp(32), dp(32));
         progressParams.leftMargin = dp(12);
         gmsRow.addView(gmsProgress, progressParams);
-        root.addView(gmsRow);
+        LinearLayout.LayoutParams gmsRowParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT);
+        gmsRowParams.bottomMargin = dp(8);
+        root.addView(gmsRow, gmsRowParams);
 
         // --- Log aktivitas ---
         root.addView(sectionTitle("Log aktivitas"));
-        root.addView(body("Mencatat aktivitas G'Oclone ke file lokal di HP ini. "
-                + "Tidak dikirim ke mana pun. Bawaan mati."));
+        root.addView(body("Catatan aktivitas tersimpan lokal di perangkat ini "
+                + "dan tidak dikirim ke mana pun. Nonaktif secara bawaan."));
 
         LinearLayout logRow = new LinearLayout(this);
         logRow.setOrientation(LinearLayout.HORIZONTAL);
@@ -202,6 +214,8 @@ public class SettingsActivity extends Activity {
                 0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         Switch logSwitch = new Switch(this);
         logSwitch.setChecked(LogStore.isEnabled(this));
+        logSwitch.setThumbTintList(ColorStateList.valueOf(theme.primary));
+        logSwitch.setTrackTintList(ColorStateList.valueOf(theme.primaryContainer));
         logSwitch.setContentDescription("Catat log aktivitas");
         logSwitch.setOnCheckedChangeListener((button, checked) -> {
             LogStore.setEnabled(this, checked);
@@ -213,6 +227,24 @@ public class SettingsActivity extends Activity {
 
         logStatus = body("");
         root.addView(logStatus);
+
+        logPreview = new TextView(this);
+        logPreview.setTextSize(12);
+        logPreview.setTypeface(Typeface.MONOSPACE);
+        logPreview.setTextColor(theme.onSurfaceVariant);
+        logPreview.setMinLines(2);
+        logPreview.setMaxLines(2);
+        logPreview.setEllipsize(TextUtils.TruncateAt.END);
+        GradientDrawable previewBg = new GradientDrawable();
+        previewBg.setColor(theme.surfaceContainer);
+        previewBg.setCornerRadius(dp(12));
+        logPreview.setBackground(previewBg);
+        logPreview.setPadding(dp(12), dp(8), dp(12), dp(8));
+        LinearLayout.LayoutParams previewParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT);
+        previewParams.topMargin = dp(8);
+        root.addView(logPreview, previewParams);
 
         Button exportButton = tonalButton("Export log");
         exportButton.setOnClickListener(v -> exportLog());
@@ -229,11 +261,11 @@ public class SettingsActivity extends Activity {
 
         // --- Tentang ---
         root.addView(sectionTitle("Tentang"));
-        TextView about = body("G'Oclone versi 0.2\n"
+        TextView about = body("G'Oclone versi " + appVersion() + "\n"
                 + "Pembuat: GREO27\n\n"
-                + "Source yang dipakai: engine container MaxCloner, turunan "
-                + "NewBlackbox/BlackBox, lisensi Apache-2.0. UI dan modifikasi "
-                + "oleh GREO27.\n\n"
+                + "Berbasis engine container MaxCloner, turunan "
+                + "NewBlackbox/BlackBox, berlisensi Apache-2.0. "
+                + "Antarmuka dan modifikasi oleh GREO27.\n\n"
                 + "GitHub: https://github.com/GREO27");
         about.setMovementMethod(LinkMovementMethod.getInstance());
         about.setLinkTextColor(theme.primary);
@@ -258,8 +290,8 @@ public class SettingsActivity extends Activity {
             try {
                 installed = BlackBoxCore.get().isInstallGms(cloneUserId());
                 status = installed
-                        ? "Status: sudah terpasang di ruang clone."
-                        : "Status: belum terpasang di ruang clone.";
+                        ? "Status: terpasang di ruang clone."
+                        : "Status: belum terpasang.";
             } catch (Throwable e) {
                 status = "Status tidak bisa dicek: " + e.getClass().getSimpleName()
                         + (e.getMessage() != null ? ": " + e.getMessage() : "");
@@ -271,7 +303,7 @@ public class SettingsActivity extends Activity {
                 gmsStatus.setText(text);
                 gmsButton.setEnabled(!done);
                 gmsButton.setText(done
-                        ? "Layanan Google Play sudah terpasang"
+                        ? "Sudah terpasang"
                         : "Pasang layanan Google Play");
             });
         });
@@ -280,14 +312,13 @@ public class SettingsActivity extends Activity {
     private void installGms() {
         gmsButton.setEnabled(false);
         gmsProgress.setVisibility(View.VISIBLE);
-        gmsStatus.setText("Memasang layanan Google Play ke ruang clone…");
+        gmsStatus.setText("Memasang ke ruang clone…");
         executor.execute(() -> {
             String result;
             try {
                 InstallResult install = BlackBoxCore.get().installGms(cloneUserId());
                 if (install != null && install.success) {
-                    result = "Layanan Google Play terpasang di ruang clone. "
-                            + "Buka ulang clone WhatsApp-nya.";
+                    result = "Terpasang. Buka ulang aplikasi clone yang memerlukannya.";
                     LogStore.log(this, "Layanan Google Play dipasang ke ruang clone");
                 } else {
                     String msg = install != null && install.msg != null
@@ -313,9 +344,21 @@ public class SettingsActivity extends Activity {
     private void refreshLogStatus() {
         File file = LogStore.file(this);
         if (file.exists() && file.length() > 0) {
-            logStatus.setText("File log: " + file.length() + " byte.");
+            logStatus.setText("Ukuran file log: " + file.length() + " byte.");
         } else {
-            logStatus.setText("File log masih kosong.");
+            logStatus.setText("Belum ada catatan log.");
+        }
+        String preview = LogStore.lastLines(this, 2);
+        logPreview.setText(preview.isEmpty() ? "Belum ada catatan." : preview);
+    }
+
+    private String appVersion() {
+        try {
+            PackageInfo info = getPackageManager()
+                    .getPackageInfo(getPackageName(), 0);
+            return info.versionName != null ? info.versionName : "-";
+        } catch (Throwable e) {
+            return "-";
         }
     }
 
