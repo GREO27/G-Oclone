@@ -456,23 +456,26 @@ public class SettingsActivity extends Activity {
     private CheckBox roomCheckBox(int room, String note) {
         CheckBox check = new CheckBox(this);
         check.setText("Ruang " + room + note);
-        check.setTextSize(16);
+        check.setTextSize(15);
         check.setTextColor(theme.onSurface);
-        // Ritme rapat dan presisi: baris tepat 48dp (target sentuh
-        // minimum) tanpa padding bawaan yang membuat jarak antar
-        // checkbox longgar, dan jarak checkbox ke teks tepat 12dp,
-        // sama dengan celah antar baris pilihan.
+        // Ritme benar-benar lebih rapat dari 0.5.3: dulu baris
+        // 48dp dengan jarak checkbox ke teks 12dp, dan itu sudah
+        // sama sejak 0.5.2 sehingga tidak terasa berubah. Sekarang
+        // pitch antar baris 40dp dan jarak checkbox ke teks 8dp,
+        // jadi deretan pilihan terlihat jelas lebih sempit.
+        // Baris tetap selebar popup dan setinggi 40dp, masih layak
+        // disentuh dan dibaca pembaca layar sebagai satu pilihan.
         check.setPadding(0, 0, 0, 0);
-        check.setCompoundDrawablePadding(dp(12));
-        check.setMinHeight(dp(48));
-        check.setMinimumHeight(dp(48));
+        check.setCompoundDrawablePadding(dp(8));
+        check.setMinHeight(dp(40));
+        check.setMinimumHeight(dp(40));
         check.setGravity(Gravity.CENTER_VERTICAL);
         check.setButtonTintList(ColorStateList.valueOf(theme.primary));
         check.setTag(room);
-        // Tanpa margin antar baris: jarak antar checkbox sesempit
-        // target sentuh 48dp, tidak lebih.
+        // Tanpa margin antar baris: jarak antar checkbox tepat
+        // pitch 40dp, tidak lebih.
         check.setLayoutParams(new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp(48)));
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(40)));
         return check;
     }
 

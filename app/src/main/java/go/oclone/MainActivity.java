@@ -336,62 +336,78 @@ public class MainActivity extends Activity {
         setLoading(true, "Menyiapkan ruang clone…");
     }
 
+    /** Jeda minimum antar refresh tarik-ke-bawah. */
+    private static final long PULL_REFRESH_COOLDOWN_MS = 800;
+    private long lastPullRefreshAt;
+
     /**
      * Tarik ke bawah di posisi teratas daftar untuk memuat ulang
-     * daftar clone. Teks petunjuk hanya tampil selama tarikan
-     * melewati ambang; tarikan yang dibatalkan atau ditarik balik
-     * mengembalikan teks status sebelumnya. Indikator loading
-     * kecil di tengah atas tampil selama pemuatan dan berhenti
-     * sesudah daftar selesai dimuat (diatur setLoading dari
-     * refreshClones).
+     * daftar clone. Begitu tarikan melewati ambang, animasi
+     * loading dan teks memuat muncul dan daftar langsung dimuat
+     * saat itu juga, tanpa menunggu jari yang menahan layar
+     * dilepas. Satu tarikan hanya memicu satu refresh, dan
+     * refresh berikutnya diberi jeda 800 ms agar tidak beruntun.
+     * Indikator loading kecil di tengah atas tampil selama
+     * pemuatan dan berhenti sesudah daftar selesai dimuat
+     * (diatur setLoading dari refreshClones), jadi teks petunjuk
+     * tidak tertinggal.
      */
     private void setupPullToRefresh() {
         final float[] startY = {-1f};
-        final boolean[] armed = {false};
-        final CharSequence[] statusBeforePull = {null};
+        final boolean[] triggered = {false};
+        final boolean[] overThreshold = {false};
+        final boolean[] pending = {false};
+        final int[] gesture = {0};
         listView.setOnTouchListener((view, event) -> {
             switch (event.getActionMasked()) {
                 case MotionEvent.ACTION_DOWN:
+                    gesture[0]++;
                     startY[0] = listAtTop() ? event.getY() : -1f;
-                    armed[0] = false;
-                    statusBeforePull[0] = null;
+                    triggered[0] = false;
+                    overThreshold[0] = false;
                     break;
                 case MotionEvent.ACTION_MOVE:
-                    if (startY[0] >= 0 && listAtTop()
-                            && event.getY() - startY[0] > dp(72)) {
-                        if (!armed[0]) {
-                            armed[0] = true;
-                            statusBeforePull[0] = statusView.getText();
-                            progressView.setVisibility(View.VISIBLE);
-                            statusView.setText("Lepaskan untuk memuat ulang…");
+                    overThreshold[0] = startY[0] >= 0 && listAtTop()
+                            && event.getY() - startY[0] > dp(72);
+                    if (!triggered[0] && overThreshold[0]) {
+                        long now = android.os.SystemClock.uptimeMillis();
+                        long wait = PULL_REFRESH_COOLDOWN_MS
+                                - (now - lastPullRefreshAt);
+                        if (wait <= 0) {
+                            // Ambang tercapai: muat sekarang juga,
+                            // jari masih menahan layar pun tidak
+                            // masalah. refreshClones menampilkan
+                            // animasi loading + teks memuatnya.
+                            triggered[0] = true;
+                            lastPullRefreshAt = now;
+                            refreshClones();
+                        } else if (!pending[0]) {
+                            // Masih dalam jeda: jadwalkan begitu
+                            // jeda lewat, selama jari masih
+                            // menahan tarikan melewati ambang.
+                            pending[0] = true;
+                            final int gen = gesture[0];
+                            main.postDelayed(() -> {
+                                pending[0] = false;
+                                if (gen == gesture[0] && !triggered[0]
+                                        && overThreshold[0]
+                                        && startY[0] >= 0) {
+                                    triggered[0] = true;
+                                    lastPullRefreshAt =
+                                            android.os.SystemClock
+                                                    .uptimeMillis();
+                                    refreshClones();
+                                }
+                            }, wait);
                         }
-                    } else if (armed[0]) {
-                        // Ditarik balik ke atas: batalkan petunjuk.
-                        armed[0] = false;
-                        progressView.setVisibility(View.GONE);
-                        statusView.setText(statusBeforePull[0]);
-                        statusBeforePull[0] = null;
                     }
                     break;
                 case MotionEvent.ACTION_UP:
-                    if (armed[0]) {
-                        // refreshClones mengganti teks status sampai
-                        // selesai, jadi petunjuk tidak tertinggal.
-                        refreshClones();
-                    }
-                    startY[0] = -1f;
-                    armed[0] = false;
-                    statusBeforePull[0] = null;
-                    break;
                 case MotionEvent.ACTION_CANCEL:
                 case MotionEvent.ACTION_OUTSIDE:
-                    if (armed[0]) {
-                        progressView.setVisibility(View.GONE);
-                        statusView.setText(statusBeforePull[0]);
-                    }
                     startY[0] = -1f;
-                    armed[0] = false;
-                    statusBeforePull[0] = null;
+                    triggered[0] = false;
+                    overThreshold[0] = false;
                     break;
                 default:
                     break;
