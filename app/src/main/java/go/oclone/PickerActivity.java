@@ -55,6 +55,13 @@ public class PickerActivity extends Activity {
     private static long candidatesCacheTime;
     private static final Map<String, Item> ITEM_CACHE = new HashMap<>();
 
+    /** Buang cache daftar aplikasi agar pemuatan berikutnya segar. */
+    static synchronized void invalidateCandidates() {
+        candidatesCache = null;
+        candidatesCacheTime = 0;
+        ITEM_CACHE.clear();
+    }
+
     private Theme theme;
     private TextView statusView;
     private ProgressBar loadingView;

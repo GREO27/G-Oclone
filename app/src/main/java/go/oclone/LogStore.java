@@ -18,20 +18,23 @@ import java.util.Locale;
  * kembali, crash, atau force close; aktivitas biasa dan catatan
  * waktu tidak dicatat.
  *
- * Toggle dinyalakan: file log dibuat dan catatan crash ditulis ke
- * file itu. Toggle dimatikan: log beserta file-nya dihapus.
+ * Satu sumber kebenaran dengan pencatat bawaan engine
+ * (CrashMonitor): toggle ini yang menentukan pencatat bawaan
+ * aktif atau tidak, dan keduanya menulis ke folder yang sama,
+ * Android/data/go.oclone/files/crash_log/ (getExternalFilesDir).
  *
- * File disimpan di Android/data/go.oclone/files/crash.log
- * (getExternalFilesDir) agar mudah diakses pengguna, bukan di path
- * internal /data/user/. Tidak dikirim ke mana pun.
+ * Toggle dinyalakan: folder log dibuat dan catatan crash ditulis
+ * ke folder itu. Toggle dimatikan: pencatat berhenti dan log
+ * beserta file-nya dihapus. Tidak dikirim ke mana pun.
  */
 final class LogStore {
 
     static final String KEY_ENABLED = "crash_log_enabled";
     private static final String OLD_KEY_ENABLED = "activity_log_enabled";
-    private static final String FILE_NAME = "crash.log";
+    private static final String DIR_NAME = "crash_log";
+    private static final String OLD_FILE_NAME2 = "crash.log";
+    private static final String OLD_DIR_NAME = "crash_logs";
     private static final String OLD_FILE_NAME = "activity.log";
-    private static final long MAX_BYTES = 512 * 1024;
 
     private static boolean handlerInstalled;
 
@@ -52,43 +55,74 @@ final class LogStore {
                 .remove(OLD_KEY_ENABLED)
                 .apply();
         if (enabled) {
-            try {
-                File file = file(context);
-                File parent = file.getParentFile();
-                if (parent != null && !parent.exists()) {
-                    //noinspection ResultOfMethodCallIgnored
-                    parent.mkdirs();
-                }
-                // Pindahkan log lama dari path internal bila ada, lalu
-                // bersihkan path internalnya.
-                File internal = internalFile(context);
-                if (internal.exists() && !file.exists()) {
-                    //noinspection ResultOfMethodCallIgnored
-                    internal.renameTo(file);
-                }
-                if (!file.exists()) {
-                    //noinspection ResultOfMethodCallIgnored
-                    file.createNewFile();
-                }
-            } catch (IOException ignored) {
+            File dir = dir(context);
+            if (!dir.exists()) {
+                //noinspection ResultOfMethodCallIgnored
+                dir.mkdirs();
             }
-            deleteFile(internalFile(context));
+            // Pindahkan log lama ke folder baru, lalu bersihkan
+            // path lama agar tidak ada dua pencatat berjalan.
+            moveInto(new File(context.getFilesDir(), OLD_DIR_NAME), dir);
+            File oldExternal = oldExternalFile(context);
+            if (oldExternal.exists()) {
+                //noinspection ResultOfMethodCallIgnored
+                oldExternal.renameTo(new File(dir, OLD_FILE_NAME2));
+            }
             deleteFile(new File(context.getFilesDir(), OLD_FILE_NAME));
+            deleteFile(new File(context.getFilesDir(), OLD_FILE_NAME2));
         } else {
             delete(context);
         }
     }
 
-    /** Android/data/go.oclone/files/crash.log */
-    static File file(Context context) {
-        File dir = context.getExternalFilesDir(null);
-        if (dir == null) dir = context.getFilesDir();
-        return new File(dir, FILE_NAME);
+    /** Android/data/go.oclone/files/crash_log/ */
+    static File dir(Context context) {
+        File external = context.getExternalFilesDir(null);
+        if (external == null) external = context.getFilesDir();
+        return new File(external, DIR_NAME);
     }
 
-    /** Lokasi lama di path internal, hanya untuk dibersihkan. */
-    private static File internalFile(Context context) {
-        return new File(context.getFilesDir(), FILE_NAME);
+    private static File oldExternalFile(Context context) {
+        File external = context.getExternalFilesDir(null);
+        if (external == null) external = context.getFilesDir();
+        return new File(external, OLD_FILE_NAME2);
+    }
+
+    /** Total ukuran semua file log di folder crash_log. */
+    static long totalBytes(Context context) {
+        long total = 0;
+        File[] files = dir(context).listFiles();
+        if (files != null) {
+            for (File file : files) {
+                if (file.isFile()) total += file.length();
+            }
+        }
+        return total;
+    }
+
+    private static void moveInto(File fromDir, File toDir) {
+        File[] files = fromDir.listFiles();
+        if (files != null) {
+            for (File file : files) {
+                if (file.isFile()) {
+                    File target = new File(toDir, file.getName());
+                    if (!target.exists()) {
+                        //noinspection ResultOfMethodCallIgnored
+                        file.renameTo(target);
+                    }
+                }
+            }
+        }
+        deleteTree(fromDir);
+    }
+
+    private static void deleteTree(File file) {
+        File[] children = file.listFiles();
+        if (children != null) {
+            for (File child : children) deleteTree(child);
+        }
+        //noinspection ResultOfMethodCallIgnored
+        file.delete();
     }
 
     /**
@@ -132,21 +166,19 @@ final class LogStore {
 
     private static synchronized void writeNow(Context context, String event) {
         try {
-            File file = file(context);
-            File parent = file.getParentFile();
-            if (parent != null && !parent.exists()) {
+            File dir = dir(context);
+            if (!dir.exists()) {
                 //noinspection ResultOfMethodCallIgnored
-                parent.mkdirs();
+                dir.mkdirs();
             }
-            if (file.exists() && file.length() > MAX_BYTES) {
-                // Jaga ukuran: mulai ulang file bila sudah terlalu besar.
-                //noinspection ResultOfMethodCallIgnored
-                file.delete();
-            }
-            String stamp = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US)
+            String stamp = new SimpleDateFormat("yyyyMMdd_HHmmss_SSS", Locale.US)
+                    .format(new Date());
+            File file = new File(dir, "crash_" + stamp + ".log");
+            String readable = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US)
                     .format(new Date());
             try (FileWriter writer = new FileWriter(file, true)) {
-                writer.write(stamp + "  " + event + "\n");
+                writer.write(readable + "  " + event + "
+");
             }
         } catch (IOException ignored) {
             // Log tidak boleh mengganggu fungsi utama.
@@ -158,8 +190,18 @@ final class LogStore {
      * file yang dibaca (maksimal 64 KB terakhir).
      */
     static String lastLines(Context context, int count) {
-        File file = file(context);
-        if (!file.exists() || file.length() == 0) return "";
+        File file = null;
+        File[] files = dir(context).listFiles();
+        if (files != null) {
+            for (File candidate : files) {
+                if (candidate.isFile() && candidate.length() > 0
+                        && (file == null
+                        || candidate.lastModified() > file.lastModified())) {
+                    file = candidate;
+                }
+            }
+        }
+        if (file == null) return "";
         ArrayDeque<String> tail = new ArrayDeque<>();
         try (RandomAccessFile raf = new RandomAccessFile(file, "r")) {
             long length = raf.length();
@@ -185,11 +227,13 @@ final class LogStore {
     }
 
     static boolean delete(Context context) {
-        boolean ok = deleteFile(file(context));
-        // Bersihkan juga file lama di path internal bila masih ada.
-        deleteFile(internalFile(context));
+        deleteTree(dir(context));
+        // Bersihkan juga log lama di path internal dan file lama.
+        deleteTree(new File(context.getFilesDir(), OLD_DIR_NAME));
+        deleteFile(oldExternalFile(context));
         deleteFile(new File(context.getFilesDir(), OLD_FILE_NAME));
-        return ok;
+        deleteFile(new File(context.getFilesDir(), OLD_FILE_NAME2));
+        return !dir(context).exists();
     }
 
     private static boolean deleteFile(File file) {

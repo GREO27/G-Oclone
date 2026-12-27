@@ -380,7 +380,7 @@ public class MainActivity extends Activity {
                             // animasi loading + teks memuatnya.
                             triggered[0] = true;
                             lastPullRefreshAt = now;
-                            refreshClones();
+                            refreshClones(true);
                         } else if (!pending[0]) {
                             // Masih dalam jeda: jadwalkan begitu
                             // jeda lewat, selama jari masih
@@ -396,7 +396,7 @@ public class MainActivity extends Activity {
                                     lastPullRefreshAt =
                                             android.os.SystemClock
                                                     .uptimeMillis();
-                                    refreshClones();
+                                    refreshClones(true);
                                 }
                             }, wait);
                         }
@@ -496,12 +496,30 @@ public class MainActivity extends Activity {
     private String lastListSignature = "";
 
     private void refreshClones() {
+        refreshClones(false);
+    }
+
+    private void refreshClones(boolean pullRefresh) {
         if (isFinishing() || isDestroyed() || executor.isShutdown()) return;
         // Gabungkan refresh yang tumpang tindih (callback service,
         // onResume, tarik-ke-bawah): notifyDataSetChanged berulang
         // di tengah scroll membuat daftar berkedip.
         if (refreshing) return;
         refreshing = true;
+        final long refreshStartedAt = android.os.SystemClock.uptimeMillis();
+        if (pullRefresh) {
+            // Sekalian muat ulang daftar aplikasi pemilih: cache
+            // kandidat dibuang, halaman pemilih berikutnya membaca
+            // aplikasi terpasang dari awal.
+            PickerActivity.invalidateCandidates();
+            // Animasi refresh sekitar 500 ms: daftar memudar dan
+            // naik halus sekali jalan, tanpa gambar ulang baris.
+            listView.animate().cancel();
+            listView.setAlpha(0.35f);
+            listView.setTranslationY(dp(8));
+            listView.animate().alpha(1f).translationY(0f)
+                    .setDuration(500).start();
+        }
         setLoading(true, "Memuat daftar clone…");
         try {
             executor.execute(() -> {
@@ -569,7 +587,7 @@ public class MainActivity extends Activity {
                                 .append(item.label).append(';');
                     }
                     final String signature = sig.toString();
-                    main.post(() -> {
+                    Runnable finish = () -> {
                         refreshing = false;
                         if (isFinishing() || isDestroyed()) return;
                         // Isi sama: jangan gambar ulang daftar, itu
@@ -583,7 +601,14 @@ public class MainActivity extends Activity {
                         setLoading(false, userCount == 0
                                 ? "Belum ada clone. Ketuk Tambah clone untuk mulai."
                                 : userCount + " clone.");
-                    });
+                    };
+                    long elapsed = android.os.SystemClock.uptimeMillis()
+                            - refreshStartedAt;
+                    if (pullRefresh && elapsed < 500) {
+                        main.postDelayed(finish, 500 - elapsed);
+                    } else {
+                        main.post(finish);
+                    }
                 } catch (Throwable e) {
                     main.post(() -> {
                         refreshing = false;

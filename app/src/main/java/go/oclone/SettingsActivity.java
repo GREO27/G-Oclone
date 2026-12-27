@@ -229,7 +229,7 @@ public class SettingsActivity extends Activity {
         addToRoot(root, sectionTitle("Log crash"));
         addToRoot(root, body("Hanya mencatat proses yang mental kembali, "
                 + "crash, atau force close. Tersimpan di "
-                + "Android/data/go.oclone/files/crash.log dan tidak "
+                + Android/data/go.oclone/files/crash_log/ dan tidak "
                 + "dikirim ke mana pun. Nonaktif secara "
                 + "bawaan. Mematikan opsi ini menghapus log beserta "
                 + "file-nya."));
@@ -599,11 +599,11 @@ public class SettingsActivity extends Activity {
     }
 
     private void refreshLogStatus() {
-        File file = LogStore.file(this);
+        long logBytes = LogStore.totalBytes(this);
         if (!LogStore.isEnabled(this)) {
             logStatus.setText("Log crash nonaktif. File log tidak ada.");
-        } else if (file.exists() && file.length() > 0) {
-            logStatus.setText("Ukuran file log crash: " + file.length() + " byte.");
+        } else if (logBytes > 0) {
+            logStatus.setText("Ukuran log crash: " + logBytes + " byte.");
         } else {
             logStatus.setText("Log crash aktif. Belum ada catatan crash.");
         }
