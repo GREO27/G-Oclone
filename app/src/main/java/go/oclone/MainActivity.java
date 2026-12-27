@@ -276,7 +276,7 @@ public class MainActivity extends Activity {
                 ViewGroup.LayoutParams.WRAP_CONTENT));
 
         // Daftar + animasi loading kecil (24dp, seperti halaman
-        // pemilih aplikasi) di tengah halaman.
+        // pemilih aplikasi) di tengah atas, di bawah info.
         FrameLayout listBox = new FrameLayout(this);
         listView = new ListView(this);
         listView.setDivider(null);
@@ -292,7 +292,8 @@ public class MainActivity extends Activity {
         progressView.setVisibility(View.GONE);
         FrameLayout.LayoutParams progressParams =
                 new FrameLayout.LayoutParams(dp(24), dp(24));
-        progressParams.gravity = Gravity.CENTER;
+        progressParams.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
+        progressParams.topMargin = dp(8);
         listBox.addView(progressView, progressParams);
         root.addView(listBox, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
@@ -323,39 +324,60 @@ public class MainActivity extends Activity {
 
     /**
      * Tarik ke bawah di posisi teratas daftar untuk memuat ulang
-     * daftar clone. Indikator loading kecil di tengah halaman tampil
-     * selama pemuatan dan berhenti sesudah daftar selesai dimuat
-     * (diatur setLoading dari refreshClones).
+     * daftar clone. Teks petunjuk hanya tampil selama tarikan
+     * melewati ambang; tarikan yang dibatalkan atau ditarik balik
+     * mengembalikan teks status sebelumnya. Indikator loading
+     * kecil di tengah atas tampil selama pemuatan dan berhenti
+     * sesudah daftar selesai dimuat (diatur setLoading dari
+     * refreshClones).
      */
     private void setupPullToRefresh() {
         final float[] startY = {-1f};
         final boolean[] armed = {false};
+        final CharSequence[] statusBeforePull = {null};
         listView.setOnTouchListener((view, event) -> {
             switch (event.getActionMasked()) {
                 case MotionEvent.ACTION_DOWN:
                     startY[0] = listAtTop() ? event.getY() : -1f;
                     armed[0] = false;
+                    statusBeforePull[0] = null;
                     break;
                 case MotionEvent.ACTION_MOVE:
                     if (startY[0] >= 0 && listAtTop()
                             && event.getY() - startY[0] > dp(72)) {
                         if (!armed[0]) {
                             armed[0] = true;
+                            statusBeforePull[0] = statusView.getText();
                             progressView.setVisibility(View.VISIBLE);
                             statusView.setText("Lepaskan untuk memuat ulang…");
                         }
+                    } else if (armed[0]) {
+                        // Ditarik balik ke atas: batalkan petunjuk.
+                        armed[0] = false;
+                        progressView.setVisibility(View.GONE);
+                        statusView.setText(statusBeforePull[0]);
+                        statusBeforePull[0] = null;
                     }
                     break;
                 case MotionEvent.ACTION_UP:
-                case MotionEvent.ACTION_CANCEL:
-                    if (armed[0]
-                            && event.getActionMasked() == MotionEvent.ACTION_UP) {
+                    if (armed[0]) {
+                        // refreshClones mengganti teks status sampai
+                        // selesai, jadi petunjuk tidak tertinggal.
                         refreshClones();
-                    } else if (armed[0]) {
-                        progressView.setVisibility(View.GONE);
                     }
                     startY[0] = -1f;
                     armed[0] = false;
+                    statusBeforePull[0] = null;
+                    break;
+                case MotionEvent.ACTION_CANCEL:
+                case MotionEvent.ACTION_OUTSIDE:
+                    if (armed[0]) {
+                        progressView.setVisibility(View.GONE);
+                        statusView.setText(statusBeforePull[0]);
+                    }
+                    startY[0] = -1f;
+                    armed[0] = false;
+                    statusBeforePull[0] = null;
                     break;
                 default:
                     break;

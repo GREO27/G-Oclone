@@ -107,6 +107,13 @@ public class SettingsActivity extends Activity {
         return view;
     }
 
+    /** Anak root selalu MATCH_PARENT x WRAP_CONTENT, tidak melar. */
+    private void addToRoot(LinearLayout root, View view) {
+        root.addView(view, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT));
+    }
+
     /**
      * Tombol layanan Google Play: pill kecil di kanan, tingginya sama
      * seperti pill nama aplikasi di halaman awal (48dp), tidak full
@@ -136,22 +143,24 @@ public class SettingsActivity extends Activity {
         ScrollView scroll = new ScrollView(this);
         scroll.setBackgroundColor(theme.background);
         scroll.setClipToPadding(false);
-        scroll.setFillViewport(true);
+        scroll.setFillViewport(false);
 
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setPadding(dp(20), dp(16), dp(20), dp(32));
-        scroll.addView(root);
+        scroll.addView(root, new ScrollView.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT));
 
         TextView title = new TextView(this);
         title.setText("Pengaturan");
         title.setTextSize(24);
         title.setTypeface(Typeface.DEFAULT_BOLD);
         title.setTextColor(theme.onSurface);
-        root.addView(title);
+        addToRoot(root, title);
 
         // --- Tema ---
-        root.addView(sectionTitle("Tema"));
+        addToRoot(root, sectionTitle("Tema"));
         RadioGroup themeGroup = new RadioGroup(this);
         String[] themeLabels = {"Sesuai sistem", "Terang", "Gelap"};
         int currentMode = Theme.mode(this);
@@ -171,11 +180,11 @@ public class SettingsActivity extends Activity {
             Theme.setMode(this, checkedId);
             recreate();
         });
-        root.addView(themeGroup);
+        addToRoot(root, themeGroup);
 
         // --- Layanan Google Play ---
-        root.addView(sectionTitle("Layanan Google Play"));
-        root.addView(body("Memasang layanan Google Play ke ruang clone. "
+        addToRoot(root, sectionTitle("Layanan Google Play"));
+        addToRoot(root, body("Memasang layanan Google Play ke ruang clone. "
                 + "Diperlukan aplikasi clone yang memeriksanya, misalnya WhatsApp. "
                 + "Login akun Google di dalam clone tidak dijamin berhasil."));
 
@@ -184,7 +193,7 @@ public class SettingsActivity extends Activity {
         gmsRow.setGravity(Gravity.CENTER_VERTICAL);
         View gmsSpacer = new View(this);
         gmsRow.addView(gmsSpacer, new LinearLayout.LayoutParams(
-                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+                0, ViewGroup.LayoutParams.MATCH_PARENT, 1f));
         gmsProgress = Theme.loadingIndicator(this, theme.primary);
         gmsProgress.setVisibility(View.GONE);
         LinearLayout.LayoutParams progressParams =
@@ -204,25 +213,24 @@ public class SettingsActivity extends Activity {
         gmsRow.addView(gmsButton, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, dp(48)));
         LinearLayout.LayoutParams gmsRowParams = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT);
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(48));
         gmsRowParams.topMargin = dp(12);
         root.addView(gmsRow, gmsRowParams);
 
         // Keterangan ruang terpasang di bawah tombol, urut menaik.
         gmsStatus = body("Status: memeriksa…");
         gmsStatus.setPadding(0, dp(8), 0, 0);
-        root.addView(gmsStatus);
+        addToRoot(root, gmsStatus);
         TextView gmsHint = body("Tekan lama tombol di atas untuk menghapus "
                 + "layanan Google Play dari ruang clone. Clone pengguna "
                 + "tidak ikut terhapus.");
         gmsHint.setTextSize(12);
         gmsHint.setPadding(0, dp(4), 0, 0);
-        root.addView(gmsHint);
+        addToRoot(root, gmsHint);
 
         // --- Log crash ---
-        root.addView(sectionTitle("Log crash"));
-        root.addView(body("Hanya mencatat proses yang mental kembali, "
+        addToRoot(root, sectionTitle("Log crash"));
+        addToRoot(root, body("Hanya mencatat proses yang mental kembali, "
                 + "crash, atau force close. Tersimpan di "
                 + "Android/data/go.oclone/files/crash.log dan tidak "
                 + "dikirim ke mana pun. Nonaktif secara "
@@ -254,10 +262,10 @@ public class SettingsActivity extends Activity {
                     : "Log crash dimatikan dan file log dihapus.");
         });
         logRow.addView(logSwitch);
-        root.addView(logRow);
+        addToRoot(root, logRow);
 
         logStatus = body("");
-        root.addView(logStatus);
+        addToRoot(root, logStatus);
 
         logPreview = new TextView(this);
         logPreview.setTextSize(12);
@@ -278,7 +286,7 @@ public class SettingsActivity extends Activity {
         root.addView(logPreview, previewParams);
 
         // --- Tentang ---
-        root.addView(sectionTitle("Tentang"));
+        addToRoot(root, sectionTitle("Tentang"));
         TextView about = body("G'Oclone versi " + appVersion() + "\n"
                 + "Pembuat: GREO27\n\n"
                 + "Berbasis engine container MaxCloner, turunan "
@@ -287,7 +295,7 @@ public class SettingsActivity extends Activity {
                 + "GitHub: https://github.com/GREO27");
         about.setMovementMethod(LinkMovementMethod.getInstance());
         about.setLinkTextColor(theme.primary);
-        root.addView(about);
+        addToRoot(root, about);
 
         setContentView(scroll);
     }
