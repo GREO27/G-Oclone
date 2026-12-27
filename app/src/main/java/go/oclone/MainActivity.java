@@ -310,7 +310,6 @@ public class MainActivity extends Activity {
         listView.setAdapter(adapter);
         root.addView(listView, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
-        setupPullToRefresh();
 
         addButton = new Button(this);
         addButton.setText("Tambah clone");
@@ -338,82 +337,82 @@ public class MainActivity extends Activity {
     /** Jeda minimum antar refresh tarik-ke-bawah. */
     private static final long PULL_REFRESH_COOLDOWN_MS = 800;
     private long lastPullRefreshAt;
+    private float pullStartY = -1f;
+    private boolean pullTriggered;
+    private boolean pullOverThreshold;
+    private boolean pullPending;
+    private int pullGesture;
 
     /**
-     * Tarik ke bawah di posisi teratas daftar untuk memuat ulang
-     * daftar clone. Begitu tarikan melewati ambang, animasi
-     * loading dan teks memuat muncul dan daftar langsung dimuat
-     * saat itu juga, tanpa menunggu jari yang menahan layar
-     * dilepas. Satu tarikan hanya memicu satu refresh, dan
-     * refresh berikutnya diberi jeda 800 ms agar tidak beruntun.
-     * Indikator loading kecil di tengah atas tampil selama
-     * pemuatan dan berhenti sesudah daftar selesai dimuat
-     * (diatur setLoading dari refreshClones), jadi teks petunjuk
-     * tidak tertinggal.
+     * Tarik ke bawah di seluruh halaman awal untuk memuat ulang
+     * daftar clone. Sentuhan diamati di dispatchTouchEvent, bukan
+     * OnTouchListener ListView: kartu clone punya listener klik,
+     * tekan lama, dan tombol Hapus, jadi sentuhan yang mulai di
+     * kartu habis dikonsumsi kartu dan tidak pernah sampai ke
+     * listener ListView (kartu layanan Google tidak bisa diklik,
+     * makanya dulu refresh hanya jalan dari area itu). Mengamati
+     * tanpa mengambil alih sentuhan membuat ketuk, tekan lama,
+     * hapus, dan gulir daftar tetap normal. Begitu tarikan
+     * melewati ambang, daftar langsung dimuat saat itu juga tanpa
+     * menunggu jari dilepas; satu tarikan satu refresh, refresh
+     * berikutnya jeda 800 ms. Hanya dari posisi teratas daftar,
+     * jadi gulir daftar panjang tidak ikut memicu refresh.
      */
-    private void setupPullToRefresh() {
-        final float[] startY = {-1f};
-        final boolean[] triggered = {false};
-        final boolean[] overThreshold = {false};
-        final boolean[] pending = {false};
-        final int[] gesture = {0};
-        listView.setOnTouchListener((view, event) -> {
-            switch (event.getActionMasked()) {
-                case MotionEvent.ACTION_DOWN:
-                    gesture[0]++;
-                    startY[0] = listAtTop() ? event.getY() : -1f;
-                    triggered[0] = false;
-                    overThreshold[0] = false;
-                    break;
-                case MotionEvent.ACTION_MOVE:
-                    overThreshold[0] = startY[0] >= 0 && listAtTop()
-                            && event.getY() - startY[0] > dp(72);
-                    if (!triggered[0] && overThreshold[0]) {
-                        long now = android.os.SystemClock.uptimeMillis();
-                        long wait = PULL_REFRESH_COOLDOWN_MS
-                                - (now - lastPullRefreshAt);
-                        if (wait <= 0) {
-                            // Ambang tercapai: muat sekarang juga,
-                            // jari masih menahan layar pun tidak
-                            // masalah. refreshClones menampilkan
-                            // animasi loading + teks memuatnya.
-                            triggered[0] = true;
-                            lastPullRefreshAt = now;
-                            refreshClones(true);
-                        } else if (!pending[0]) {
-                            // Masih dalam jeda: jadwalkan begitu
-                            // jeda lewat, selama jari masih
-                            // menahan tarikan melewati ambang.
-                            pending[0] = true;
-                            final int gen = gesture[0];
-                            main.postDelayed(() -> {
-                                pending[0] = false;
-                                if (gen == gesture[0] && !triggered[0]
-                                        && overThreshold[0]
-                                        && startY[0] >= 0) {
-                                    triggered[0] = true;
-                                    lastPullRefreshAt =
-                                            android.os.SystemClock
-                                                    .uptimeMillis();
-                                    refreshClones(true);
-                                }
-                            }, wait);
-                        }
+    @Override
+    public boolean dispatchTouchEvent(MotionEvent event) {
+        handlePullTouch(event);
+        return super.dispatchTouchEvent(event);
+    }
+
+    private void handlePullTouch(MotionEvent event) {
+        if (listView == null) return;
+        switch (event.getActionMasked()) {
+            case MotionEvent.ACTION_DOWN:
+                pullGesture++;
+                pullStartY = listAtTop() ? event.getRawY() : -1f;
+                pullTriggered = false;
+                pullOverThreshold = false;
+                break;
+            case MotionEvent.ACTION_MOVE:
+                pullOverThreshold = pullStartY >= 0 && listAtTop()
+                        && event.getRawY() - pullStartY > dp(72);
+                if (!pullTriggered && pullOverThreshold) {
+                    long now = android.os.SystemClock.uptimeMillis();
+                    long wait = PULL_REFRESH_COOLDOWN_MS
+                            - (now - lastPullRefreshAt);
+                    if (wait <= 0) {
+                        pullTriggered = true;
+                        lastPullRefreshAt = now;
+                        refreshClones(true);
+                    } else if (!pullPending) {
+                        pullPending = true;
+                        final int gen = pullGesture;
+                        main.postDelayed(() -> {
+                            pullPending = false;
+                            if (gen == pullGesture && !pullTriggered
+                                    && pullOverThreshold
+                                    && pullStartY >= 0) {
+                                pullTriggered = true;
+                                lastPullRefreshAt =
+                                        android.os.SystemClock
+                                                .uptimeMillis();
+                                refreshClones(true);
+                            }
+                        }, wait);
                     }
-                    break;
-                case MotionEvent.ACTION_UP:
-                case MotionEvent.ACTION_CANCEL:
-                case MotionEvent.ACTION_OUTSIDE:
-                    startY[0] = -1f;
-                    triggered[0] = false;
-                    overThreshold[0] = false;
-                    break;
-                default:
-                    break;
-            }
-            // Sentuhan tetap diteruskan: ketuk dan gulir daftar normal.
-            return false;
-        });
+                }
+                break;
+            case MotionEvent.ACTION_POINTER_DOWN:
+            case MotionEvent.ACTION_UP:
+            case MotionEvent.ACTION_CANCEL:
+            case MotionEvent.ACTION_OUTSIDE:
+                pullStartY = -1f;
+                pullTriggered = false;
+                pullOverThreshold = false;
+                break;
+            default:
+                break;
+        }
     }
 
     private boolean listAtTop() {
