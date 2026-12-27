@@ -57,6 +57,7 @@ public class MainActivity extends Activity {
     private Theme theme;
     private int appliedThemeMode = -1;
     private boolean appliedDark;
+    private boolean resumedOnce;
 
     private TextView statusView;
     private ProgressBar progressView;
@@ -124,7 +125,6 @@ public class MainActivity extends Activity {
             setContentView(error);
             return;
         }
-        LogStore.log(this, "G'Oclone dibuka");
         try {
             BlackBoxCore.get().onAfterMainActivityOnCreate(this);
         } catch (Throwable ignored) {
@@ -133,7 +133,7 @@ public class MainActivity extends Activity {
             BlackBoxCore.get().addServiceAvailableCallback(() -> main.post(this::refreshClones));
         } catch (Throwable e) {
             setLoading(false, "Mesin clone tidak siap: " + describe(e));
-            LogStore.log(this, "Mesin clone tidak siap: " + describe(e));
+            LogStore.logCrash(this, "Mesin clone tidak siap, layar utama mental: " + describe(e));
         }
         // Jaga-jaga bila callback tidak pernah terpanggil.
         main.postDelayed(() -> {
@@ -159,6 +159,13 @@ public class MainActivity extends Activity {
             return;
         }
         updateFilesButton();
+        // Kembali dari Pengaturan (mis. sesudah pasang/hapus layanan
+        // Google Play): daftar clone dan kelompok layanan Google
+        // langsung diperbarui tanpa keluar aplikasi.
+        if (resumedOnce) {
+            refreshClones();
+        }
+        resumedOnce = true;
     }
 
     @Override
@@ -386,7 +393,6 @@ public class MainActivity extends Activity {
                                 : userCount + " clone di ruang ini.");
                     });
                 } catch (Throwable e) {
-                    LogStore.log(this, "Gagal memuat daftar clone: " + describe(e));
                     main.post(() -> setLoading(false,
                             "Gagal memuat daftar clone: " + describe(e)));
                 }
@@ -447,17 +453,14 @@ public class MainActivity extends Activity {
                     if (isFinishing() || isDestroyed()) return;
                     if (result != null && result.success) {
                         toast("Clone " + item.label + " siap.");
-                        LogStore.log(this, "Clone dibuat: " + item.packageName);
                         refreshClones();
                     } else {
                         String msg = result != null && result.msg != null
                                 ? result.msg : "alasan tidak diketahui";
                         setLoading(false, "Gagal meng-clone " + item.label + ": " + msg);
-                        LogStore.log(this, "Gagal meng-clone " + item.packageName + ": " + msg);
                     }
                 });
             } catch (Throwable e) {
-                LogStore.log(this, "Gagal meng-clone " + item.packageName + ": " + describe(e));
                 main.post(() -> setLoading(false,
                         "Gagal meng-clone " + item.label + ": " + describe(e)));
             }
@@ -466,8 +469,6 @@ public class MainActivity extends Activity {
 
     private void launchClone(CloneItem item) {
         if (!launching.compareAndSet(false, true)) {
-            LogStore.log(this, "Ketukan buka clone diabaikan, launch lain berjalan: "
-                    + item.packageName);
             return;
         }
         // Layar loading penuh (icon clone besar + nama), bukan popup.
@@ -481,8 +482,6 @@ public class MainActivity extends Activity {
         try {
             startActivity(intent);
         } catch (Throwable e) {
-            LogStore.log(this, "Layar loading clone gagal dibuka "
-                    + item.packageName + ": " + describe(e));
             setLoading(false, "Clone " + item.label + " gagal dibuka: "
                     + describe(e) + " Coba ketuk lagi.");
             toast("Clone " + item.label + " gagal dibuka. Coba ketuk lagi.");
@@ -505,14 +504,12 @@ public class MainActivity extends Activity {
         executor.execute(() -> {
             try {
                 BlackBoxCore.get().uninstallPackageAsUser(item.packageName, userId);
-                LogStore.log(this, "Clone dihapus: " + item.packageName);
                 main.post(() -> {
                     if (isFinishing() || isDestroyed()) return;
                     toast("Clone " + item.label + " dihapus.");
                     refreshClones();
                 });
             } catch (Throwable e) {
-                LogStore.log(this, "Gagal menghapus clone " + item.packageName + ": " + describe(e));
                 main.post(() -> setLoading(false,
                         "Gagal menghapus clone: " + describe(e)));
             }

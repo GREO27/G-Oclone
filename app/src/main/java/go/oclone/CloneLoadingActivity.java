@@ -14,6 +14,7 @@ import android.view.ViewGroup;
 import android.widget.Button;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.ProgressBar;
 import android.widget.TextView;
 
 import java.util.concurrent.ExecutorService;
@@ -44,6 +45,7 @@ public class CloneLoadingActivity extends Activity {
 
     private Theme theme;
     private TextView statusView;
+    private ProgressBar loadingView;
     private Button backButton;
 
     private int dp(int value) {
@@ -104,6 +106,20 @@ public class CloneLoadingActivity extends Activity {
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT));
 
+        // Animasi loading berputar di bawah nama clone, mengikuti
+        // tema. ProgressBar bawaan Android: ringan dan tidak
+        // membutuhkan tema komponen material.
+        loadingView = new ProgressBar(this);
+        loadingView.setIndeterminate(true);
+        loadingView.setIndeterminateTintList(
+                android.content.res.ColorStateList.valueOf(theme.primary));
+        loadingView.setContentDescription("Memuat clone");
+        LinearLayout.LayoutParams loadingParams =
+                new LinearLayout.LayoutParams(dp(40), dp(40));
+        loadingParams.topMargin = dp(20);
+        loadingParams.gravity = Gravity.CENTER_HORIZONTAL;
+        root.addView(loadingView, loadingParams);
+
         statusView = new TextView(this);
         statusView.setTextSize(14);
         statusView.setTextColor(theme.onSurfaceVariant);
@@ -143,7 +159,6 @@ public class CloneLoadingActivity extends Activity {
 
     private void launch(String packageName, String label, int userId) {
         if (!launching.compareAndSet(false, true)) return;
-        LogStore.log(this, "Clone dibuka: " + packageName);
         executor.execute(() -> {
             boolean ok = false;
             String error = null;
@@ -151,9 +166,7 @@ public class CloneLoadingActivity extends Activity {
             // ditemukan, dan service engine bisa belum siap sesudah
             // proses host baru hidup. Coba ulang terbatas di latar
             // belakang, catat tiap percobaan.
-            final long launchStart = android.os.SystemClock.elapsedRealtime();
             for (int attempt = 1; attempt <= 3 && !ok; attempt++) {
-                final long attemptStart = android.os.SystemClock.elapsedRealtime();
                 try {
                     BlackBoxCore core = BlackBoxCore.get();
                     if (!core.isServicesAvailable()) {
@@ -170,11 +183,6 @@ public class CloneLoadingActivity extends Activity {
                     ok = false;
                     error = describe(e);
                 }
-                LogStore.logTiming(this, "Buka clone percobaan " + attempt
-                        + " " + packageName, attemptStart);
-                LogStore.log(this, "Percobaan buka clone " + packageName
-                        + " ke-" + attempt + ": " + (ok ? "berhasil" : "gagal"
-                        + (error != null ? " (" + error + ")" : "")));
                 if (!ok && attempt < 3) {
                     try {
                         Thread.sleep(300);
@@ -184,7 +192,6 @@ public class CloneLoadingActivity extends Activity {
                     }
                 }
             }
-            LogStore.logTiming(this, "Buka clone total " + packageName, launchStart);
             final boolean launched = ok;
             final String launchError = error;
             main.post(() -> {
@@ -193,7 +200,8 @@ public class CloneLoadingActivity extends Activity {
                     // Clone tampil di depan; layar loading selesai.
                     finish();
                 } else {
-                    LogStore.log(this, "Clone gagal dibuka " + packageName
+                    LogStore.logCrash(this, "Clone mental kembali, gagal dibuka "
+                            + packageName
                             + (launchError != null ? ": " + launchError : ""));
                     showError("Clone " + label + " gagal dibuka"
                             + (launchError != null ? ": " + launchError : ".")
@@ -204,6 +212,7 @@ public class CloneLoadingActivity extends Activity {
     }
 
     private void showError(String message) {
+        if (loadingView != null) loadingView.setVisibility(View.GONE);
         if (statusView != null) statusView.setText(message);
         if (backButton != null) backButton.setVisibility(View.VISIBLE);
     }

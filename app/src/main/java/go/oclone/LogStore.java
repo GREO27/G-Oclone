@@ -1,64 +1,112 @@
 package go.oclone;
 
 import android.content.Context;
-import android.os.SystemClock;
 
 import java.io.File;
-import java.io.BufferedReader;
-import java.io.RandomAccessFile;
 import java.io.FileWriter;
 import java.io.IOException;
+import java.io.PrintWriter;
+import java.io.RandomAccessFile;
+import java.io.StringWriter;
 import java.text.SimpleDateFormat;
-import java.util.Date;
 import java.util.ArrayDeque;
+import java.util.Date;
 import java.util.Locale;
 
 /**
- * Log aktivitas lokal. Bawaan mati, hanya file di penyimpanan internal
- * aplikasi, tidak ada upload ke mana pun. Export dan hapus dari
- * halaman Pengaturan.
+ * Log crash lokal. Bawaan mati. Hanya mencatat proses yang mental
+ * kembali, crash, atau force close; aktivitas biasa dan catatan
+ * waktu tidak dicatat.
+ *
+ * Toggle dinyalakan: file log dibuat dan catatan crash ditulis ke
+ * file itu. Toggle dimatikan: log beserta file-nya dihapus. File
+ * hanya di penyimpanan internal aplikasi, tidak dikirim ke mana pun.
  */
 final class LogStore {
 
-    static final String KEY_ENABLED = "activity_log_enabled";
-    private static final String FILE_NAME = "activity.log";
+    static final String KEY_ENABLED = "crash_log_enabled";
+    private static final String OLD_KEY_ENABLED = "activity_log_enabled";
+    private static final String FILE_NAME = "crash.log";
+    private static final String OLD_FILE_NAME = "activity.log";
     private static final long MAX_BYTES = 512 * 1024;
 
-    /** Penulisan log selalu di thread latar: log() tidak pernah
-     * memblokir thread utama (file IO + synchronized di UI thread
-     * ikut dicurigai pada ANR Pengaturan v0.3.3). */
-    private static final java.util.concurrent.ExecutorService WRITER =
-            java.util.concurrent.Executors.newSingleThreadExecutor();
+    private static boolean handlerInstalled;
 
     private LogStore() {
-    }
-
-    /** Catatan waktu tahap (ms) untuk bukti angka saat uji. */
-    static void logTiming(Context context, String label, long startElapsedMs) {
-        if (!isEnabled(context)) return;
-        log(context, "WAKTU " + label + ": "
-                + (SystemClock.elapsedRealtime() - startElapsedMs) + " ms");
     }
 
     static boolean isEnabled(Context context) {
         return Theme.prefs(context).getBoolean(KEY_ENABLED, false);
     }
 
+    /**
+     * Nyalakan: file log langsung dibuat agar catatan crash otomatis
+     * tersimpan. Matikan: log beserta file-nya dihapus.
+     */
     static void setEnabled(Context context, boolean enabled) {
-        Theme.prefs(context).edit().putBoolean(KEY_ENABLED, enabled).apply();
+        Theme.prefs(context).edit()
+                .putBoolean(KEY_ENABLED, enabled)
+                .remove(OLD_KEY_ENABLED)
+                .apply();
+        if (enabled) {
+            try {
+                File file = file(context);
+                if (!file.exists()) {
+                    //noinspection ResultOfMethodCallIgnored
+                    file.createNewFile();
+                }
+            } catch (IOException ignored) {
+            }
+            deleteFile(new File(context.getFilesDir(), OLD_FILE_NAME));
+        } else {
+            delete(context);
+        }
     }
 
     static File file(Context context) {
         return new File(context.getFilesDir(), FILE_NAME);
     }
 
-    static void log(Context context, String event) {
-        if (!isEnabled(context)) return;
+    /**
+     * Pasang penangkap crash/force close proses host. Catatan ditulis
+     * sinkron sebelum handler bawaan dijalankan, karena proses akan
+     * mati. Hanya menulis bila toggle log crash menyala.
+     */
+    static synchronized void installCrashHandler(Context context) {
+        if (handlerInstalled) return;
+        handlerInstalled = true;
         final Context app = context.getApplicationContext();
-        WRITER.execute(() -> write(app, event));
+        final Thread.UncaughtExceptionHandler previous =
+                Thread.getDefaultUncaughtExceptionHandler();
+        Thread.setDefaultUncaughtExceptionHandler((thread, error) -> {
+            try {
+                if (isEnabled(app)) {
+                    writeNow(app, "Crash/force close di thread "
+                            + thread.getName() + ": " + stackTrace(error));
+                }
+            } catch (Throwable ignored) {
+            }
+            if (previous != null) {
+                previous.uncaughtException(thread, error);
+            }
+        });
     }
 
-    private static synchronized void write(Context context, String event) {
+    /** Catat proses mental kembali / gagal dibuka. */
+    static void logCrash(Context context, String event) {
+        if (!isEnabled(context)) return;
+        final Context app = context.getApplicationContext();
+        // Penulisan di latar belakang agar tidak memblokir UI.
+        new Thread(() -> writeNow(app, event), "crash-log").start();
+    }
+
+    private static String stackTrace(Throwable error) {
+        StringWriter sw = new StringWriter();
+        error.printStackTrace(new PrintWriter(sw));
+        return sw.toString().trim();
+    }
+
+    private static synchronized void writeNow(Context context, String event) {
         try {
             File file = file(context);
             if (file.exists() && file.length() > MAX_BYTES) {
@@ -77,10 +125,8 @@ final class LogStore {
     }
 
     /**
-     * Baris log terakhir, untuk pratinjau di Pengaturan. Hanya ekor
-     * file yang dibaca (maksimal 64 KB terakhir), bukan seluruh file,
-     * agar membuka Pengaturan tidak berat. Tetap panggil dari latar
-     * belakang, bukan thread utama.
+     * Baris log terakhir untuk pratinjau di Pengaturan. Hanya ekor
+     * file yang dibaca (maksimal 64 KB terakhir).
      */
     static String lastLines(Context context, int count) {
         File file = file(context);
@@ -90,11 +136,9 @@ final class LogStore {
             long length = raf.length();
             long start = Math.max(0, length - 64 * 1024);
             raf.seek(start);
-            if (start > 0) raf.readLine(); // buang baris terpotong
+            if (start > 0) raf.readLine();
             String line;
             while ((line = raf.readLine()) != null) {
-                // RandomAccessFile membaca byte; log kita ASCII/UTF-8
-                // sederhana, kembalikan ke UTF-8 agar tidak rusak.
                 line = new String(line.getBytes("ISO-8859-1"), "UTF-8");
                 if (line.trim().isEmpty()) continue;
                 tail.addLast(line);
@@ -112,7 +156,12 @@ final class LogStore {
     }
 
     static boolean delete(Context context) {
-        File file = file(context);
+        boolean ok = deleteFile(file(context));
+        deleteFile(new File(context.getFilesDir(), OLD_FILE_NAME));
+        return ok;
+    }
+
+    private static boolean deleteFile(File file) {
         return !file.exists() || file.delete();
     }
 }

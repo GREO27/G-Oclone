@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Latar icon adaptif: gelap mengikuti tema gelap aplikasi,
+         bukan putih, agar splash screen tidak berbingkai putih. -->
+    <color name="ic_launcher_background">#0F141B</color>
+</resources>

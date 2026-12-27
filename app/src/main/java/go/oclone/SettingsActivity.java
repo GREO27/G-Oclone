@@ -2,13 +2,11 @@ package go.oclone;
 
 import android.app.Activity;
 import android.app.AlertDialog;
-import android.content.Intent;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageInfo;
 import android.content.res.ColorStateList;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
-import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -29,9 +27,6 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import java.io.File;
-import java.io.FileInputStream;
-import java.io.InputStream;
-import java.io.OutputStream;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
@@ -43,12 +38,12 @@ import top.niunaijun.blackbox.core.system.user.BUserInfo;
 import top.niunaijun.blackbox.entity.pm.InstallResult;
 
 /**
- * Pengaturan: tema, layanan Google Play di ruang clone, log aktivitas
- * lokal, dan Tentang.
+ * Pengaturan: tema, layanan Google Play di ruang clone, log crash
+ * lokal, dan Tentang. Basis kode versi 0.3.1 yang terbukti tidak
+ * crash; perubahan hanya tombol/status layanan Google Play dan
+ * log crash.
  */
 public class SettingsActivity extends Activity {
-
-    private static final int REQUEST_EXPORT_LOG = 42;
 
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
     private final Handler main = new Handler(Looper.getMainLooper());
@@ -110,26 +105,28 @@ public class SettingsActivity extends Activity {
         return view;
     }
 
-    private Button tonalButton(String text) {
+    /**
+     * Tombol layanan Google Play dibuat ulang: tinggi dan padding
+     * longgar agar teks tidak terpotong di bawah, tetap flat biru,
+     * target sentuh jauh di atas 48dp.
+     */
+    private Button gmsButton() {
         Button button = new Button(this);
-        button.setText(text);
-        button.setTextSize(14);
+        button.setText("Pasang layanan Google Play");
+        button.setTextSize(15);
         button.setTextColor(theme.onPrimaryContainer);
-        button.setMinHeight(dp(56));
+        button.setMinHeight(dp(72));
+        button.setMinimumHeight(dp(72));
         button.setGravity(Gravity.CENTER);
-        button.setPadding(dp(16), dp(12), dp(16), dp(12));
+        button.setPadding(dp(20), dp(18), dp(20), dp(18));
         button.setIncludeFontPadding(true);
+        button.setLineSpacing(0, 1.2f);
         button.setAllCaps(false);
         Theme.flat(button);
         GradientDrawable bg = new GradientDrawable();
         bg.setColor(theme.primaryContainer);
-        bg.setCornerRadius(dp(24));
+        bg.setCornerRadius(dp(28));
         button.setBackground(bg);
-        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT);
-        params.topMargin = dp(8);
-        button.setLayoutParams(params);
         return button;
     }
 
@@ -170,7 +167,6 @@ public class SettingsActivity extends Activity {
         themeGroup.setOnCheckedChangeListener((group, checkedId) -> {
             if (checkedId == Theme.mode(this)) return;
             Theme.setMode(this, checkedId);
-            LogStore.log(this, "Tema diubah ke " + themeLabels[checkedId]);
             recreate();
         });
         root.addView(themeGroup);
@@ -180,14 +176,15 @@ public class SettingsActivity extends Activity {
         root.addView(body("Memasang layanan Google Play ke ruang clone. "
                 + "Diperlukan aplikasi clone yang memeriksanya, misalnya WhatsApp. "
                 + "Login akun Google di dalam clone tidak dijamin berhasil."));
-        gmsStatus = body("");
+        gmsStatus = body("Status: memeriksa…");
         gmsStatus.setPadding(0, dp(8), 0, 0);
         root.addView(gmsStatus);
 
         LinearLayout gmsRow = new LinearLayout(this);
         gmsRow.setOrientation(LinearLayout.HORIZONTAL);
         gmsRow.setGravity(Gravity.CENTER_VERTICAL);
-        gmsButton = tonalButton("Pasang layanan Google Play");
+        gmsButton = gmsButton();
+        gmsButton.setEnabled(false);
         gmsButton.setOnClickListener(v -> {
             if (gmsBusy) return;
             if (gmsInstalled) {
@@ -225,17 +222,20 @@ public class SettingsActivity extends Activity {
         gmsHint.setTextSize(12);
         root.addView(gmsHint);
 
-        // --- Log aktivitas ---
-        root.addView(sectionTitle("Log aktivitas"));
-        root.addView(body("Catatan aktivitas tersimpan lokal di perangkat ini "
-                + "dan tidak dikirim ke mana pun. Nonaktif secara bawaan."));
+        // --- Log crash ---
+        root.addView(sectionTitle("Log crash"));
+        root.addView(body("Hanya mencatat proses yang mental kembali, "
+                + "crash, atau force close. Tersimpan lokal di perangkat "
+                + "ini dan tidak dikirim ke mana pun. Nonaktif secara "
+                + "bawaan. Mematikan opsi ini menghapus log beserta "
+                + "file-nya."));
 
         LinearLayout logRow = new LinearLayout(this);
         logRow.setOrientation(LinearLayout.HORIZONTAL);
         logRow.setGravity(Gravity.CENTER_VERTICAL);
         logRow.setMinimumHeight(dp(48));
         TextView logLabel = new TextView(this);
-        logLabel.setText("Catat log aktivitas");
+        logLabel.setText("Catat log crash");
         logLabel.setTextSize(16);
         logLabel.setTextColor(theme.onSurface);
         logRow.addView(logLabel, new LinearLayout.LayoutParams(
@@ -244,11 +244,15 @@ public class SettingsActivity extends Activity {
         logSwitch.setChecked(LogStore.isEnabled(this));
         logSwitch.setThumbTintList(ColorStateList.valueOf(theme.primary));
         logSwitch.setTrackTintList(ColorStateList.valueOf(theme.primaryContainer));
-        logSwitch.setContentDescription("Catat log aktivitas");
+        logSwitch.setContentDescription("Catat log crash");
         logSwitch.setOnCheckedChangeListener((button, checked) -> {
+            // Nyalakan: file log dibuat dan catatan crash otomatis
+            // tersimpan. Matikan: log beserta file-nya terhapus.
             LogStore.setEnabled(this, checked);
-            if (checked) LogStore.log(this, "Log aktivitas dinyalakan");
             refreshLogStatus();
+            toast(checked
+                    ? "Log crash dinyalakan."
+                    : "Log crash dimatikan dan file log dihapus.");
         });
         logRow.addView(logSwitch);
         root.addView(logRow);
@@ -274,19 +278,6 @@ public class SettingsActivity extends Activity {
         previewParams.topMargin = dp(8);
         root.addView(logPreview, previewParams);
 
-        Button exportButton = tonalButton("Export log");
-        exportButton.setOnClickListener(v -> exportLog());
-        root.addView(exportButton);
-
-        Button deleteButton = tonalButton("Hapus log");
-        deleteButton.setTextColor(theme.error);
-        deleteButton.setOnClickListener(v -> {
-            boolean ok = LogStore.delete(this);
-            toast(ok ? "Log dihapus." : "Log gagal dihapus.");
-            refreshLogStatus();
-        });
-        root.addView(deleteButton);
-
         // --- Tentang ---
         root.addView(sectionTitle("Tentang"));
         TextView about = body("G'Oclone versi " + appVersion() + "\n"
@@ -311,12 +302,46 @@ public class SettingsActivity extends Activity {
         return users.get(0).id;
     }
 
+    /**
+     * Status terpasang diverifikasi dari daftar paket ruang clone,
+     * bukan hanya isInstallGms yang bisa basi sampai aplikasi
+     * dibuka ulang. Inilah yang membuat status realtime sesudah
+     * pasang/hapus tanpa keluar aplikasi.
+     */
+    private boolean gmsActuallyInstalled(int userId) {
+        try {
+            if (BlackBoxCore.get().isInstallGms(userId)) return true;
+        } catch (Throwable ignored) {
+        }
+        List<ApplicationInfo> installed =
+                BlackBoxCore.get().getInstalledApplications(0, userId);
+        if (installed != null) {
+            for (ApplicationInfo info : installed) {
+                if ("com.google.android.gms".equals(info.packageName)
+                        || "com.android.vending".equals(info.packageName)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /** Terapkan status ke UI seketika dari hasil operasi. */
+    private void applyGmsState(boolean installed, String status) {
+        gmsInstalled = installed;
+        gmsStatus.setText(status);
+        gmsButton.setEnabled(!gmsBusy);
+        gmsButton.setText(installed
+                ? "Sudah terpasang"
+                : "Pasang layanan Google Play");
+    }
+
     private void refreshGmsStatus() {
         executor.execute(() -> {
             String status;
             boolean installed = false;
             try {
-                installed = BlackBoxCore.get().isInstallGms(cloneUserId());
+                installed = gmsActuallyInstalled(cloneUserId());
                 status = installed
                         ? "Status: terpasang di ruang clone."
                         : "Status: belum terpasang.";
@@ -327,15 +352,10 @@ public class SettingsActivity extends Activity {
             final String text = status;
             final boolean done = installed;
             main.post(() -> {
-                if (isFinishing() || isDestroyed()) return;
-                gmsInstalled = done;
-                gmsStatus.setText(text);
+                if (isFinishing() || isDestroyed() || gmsBusy) return;
                 // Tetap aktif saat terpasang agar tekan lama untuk
                 // menghapus bisa diterima; ketukan biasa hanya petunjuk.
-                gmsButton.setEnabled(!gmsBusy);
-                gmsButton.setText(done
-                        ? "Sudah terpasang"
-                        : "Pasang layanan Google Play");
+                applyGmsState(done, text);
             });
         });
     }
@@ -343,6 +363,7 @@ public class SettingsActivity extends Activity {
     private void installGms() {
         gmsBusy = true;
         gmsButton.setEnabled(false);
+        gmsButton.setText("Memasang…");
         gmsProgress.setVisibility(View.VISIBLE);
         gmsStatus.setText("Memasang ke ruang clone…");
         executor.execute(() -> {
@@ -351,24 +372,24 @@ public class SettingsActivity extends Activity {
                 InstallResult install = BlackBoxCore.get().installGms(cloneUserId());
                 if (install != null && install.success) {
                     result = "Terpasang. Buka ulang aplikasi clone yang memerlukannya.";
-                    LogStore.log(this, "Layanan Google Play dipasang ke ruang clone");
                 } else {
                     String msg = install != null && install.msg != null
                             ? install.msg : "alasan tidak diketahui";
                     result = "Gagal memasang: " + msg;
-                    LogStore.log(this, "Gagal memasang layanan Google Play: " + msg);
                 }
             } catch (Throwable e) {
                 result = "Gagal memasang: " + e.getClass().getSimpleName()
                         + (e.getMessage() != null ? ": " + e.getMessage() : "");
-                LogStore.log(this, "Gagal memasang layanan Google Play: " + result);
             }
             final String text = result;
+            final boolean success = text.startsWith("Terpasang");
             main.post(() -> {
                 if (isFinishing() || isDestroyed()) return;
                 gmsBusy = false;
                 gmsProgress.setVisibility(View.GONE);
-                gmsStatus.setText(text);
+                // Realtime: status dan tombol langsung berubah dari
+                // hasil operasi, lalu diverifikasi ulang di latar.
+                applyGmsState(success, text);
                 refreshGmsStatus();
             });
         });
@@ -389,6 +410,7 @@ public class SettingsActivity extends Activity {
     private void uninstallGms() {
         gmsBusy = true;
         gmsButton.setEnabled(false);
+        gmsButton.setText("Menghapus…");
         gmsProgress.setVisibility(View.VISIBLE);
         gmsStatus.setText("Menghapus dari ruang clone…");
         executor.execute(() -> {
@@ -411,26 +433,23 @@ public class SettingsActivity extends Activity {
                 if (removed && remaining.isEmpty()) {
                     result = "Status: belum terpasang. Layanan Google Play "
                             + "sudah dihapus dari ruang clone.";
-                    LogStore.log(this,
-                            "Layanan Google Play dihapus dari ruang clone");
                 } else {
                     result = "Penghapusan belum tuntas. Paket yang masih "
                             + "ada: " + remaining;
-                    LogStore.log(this, "Penghapusan layanan Google Play "
-                            + "belum tuntas, tersisa: " + remaining);
                 }
             } catch (Throwable e) {
                 result = "Gagal menghapus: " + e.getClass().getSimpleName()
                         + (e.getMessage() != null ? ": " + e.getMessage() : "");
-                LogStore.log(this,
-                        "Gagal menghapus layanan Google Play: " + result);
             }
             final String text = result;
+            final boolean gone = text.startsWith("Status: belum terpasang");
             main.post(() -> {
                 if (isFinishing() || isDestroyed()) return;
                 gmsBusy = false;
                 gmsProgress.setVisibility(View.GONE);
-                gmsStatus.setText(text);
+                // Realtime: status dan tombol langsung berubah dari
+                // hasil operasi, lalu diverifikasi ulang di latar.
+                applyGmsState(!gone, text);
                 refreshGmsStatus();
             });
         });
@@ -438,13 +457,15 @@ public class SettingsActivity extends Activity {
 
     private void refreshLogStatus() {
         File file = LogStore.file(this);
-        if (file.exists() && file.length() > 0) {
-            logStatus.setText("Ukuran file log: " + file.length() + " byte.");
+        if (!LogStore.isEnabled(this)) {
+            logStatus.setText("Log crash nonaktif. File log tidak ada.");
+        } else if (file.exists() && file.length() > 0) {
+            logStatus.setText("Ukuran file log crash: " + file.length() + " byte.");
         } else {
-            logStatus.setText("Belum ada catatan log.");
+            logStatus.setText("Log crash aktif. Belum ada catatan crash.");
         }
         String preview = LogStore.lastLines(this, 2);
-        logPreview.setText(preview.isEmpty() ? "Belum ada catatan." : preview);
+        logPreview.setText(preview.isEmpty() ? "Belum ada catatan crash." : preview);
     }
 
     private String appVersion() {
@@ -455,48 +476,6 @@ public class SettingsActivity extends Activity {
         } catch (Throwable e) {
             return "-";
         }
-    }
-
-    private void exportLog() {
-        File file = LogStore.file(this);
-        if (!file.exists() || file.length() == 0) {
-            toast("Log masih kosong, tidak ada yang diexport.");
-            return;
-        }
-        Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
-        intent.addCategory(Intent.CATEGORY_OPENABLE);
-        intent.setType("text/plain");
-        intent.putExtra(Intent.EXTRA_TITLE, "goclone-log.txt");
-        startActivityForResult(intent, REQUEST_EXPORT_LOG);
-    }
-
-    @Override
-    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
-        super.onActivityResult(requestCode, resultCode, data);
-        if (requestCode != REQUEST_EXPORT_LOG || resultCode != RESULT_OK || data == null) {
-            return;
-        }
-        Uri uri = data.getData();
-        if (uri == null) return;
-        executor.execute(() -> {
-            boolean ok = false;
-            try (InputStream in = new FileInputStream(LogStore.file(this));
-                 OutputStream out = getContentResolver().openOutputStream(uri)) {
-                if (out != null) {
-                    byte[] buffer = new byte[8192];
-                    int read;
-                    while ((read = in.read(buffer)) > 0) {
-                        out.write(buffer, 0, read);
-                    }
-                    ok = true;
-                }
-            } catch (Throwable ignored) {
-            }
-            final boolean success = ok;
-            main.post(() -> toast(success
-                    ? "Log diexport."
-                    : "Export log gagal."));
-        });
     }
 
     private void toast(String message) {

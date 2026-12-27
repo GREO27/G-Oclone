@@ -23,6 +23,7 @@ import android.widget.ImageButton;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ListView;
+import android.widget.ProgressBar;
 import android.widget.TextView;
 
 import java.util.ArrayList;
@@ -58,6 +59,8 @@ public class PickerActivity extends Activity {
 
     private Theme theme;
     private TextView statusView;
+    private ProgressBar loadingView;
+    private boolean loading;
     private Button retryButton;
     private ListView listView;
     private final List<Item> shown = new ArrayList<>();
@@ -173,11 +176,27 @@ public class PickerActivity extends Activity {
         root.addView(search, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, dp(56)));
 
+        // Baris status dengan animasi loading saat daftar dimuat.
+        LinearLayout statusRow = new LinearLayout(this);
+        statusRow.setOrientation(LinearLayout.HORIZONTAL);
+        statusRow.setGravity(Gravity.CENTER_VERTICAL);
+        statusRow.setPadding(0, dp(12), 0, dp(4));
+        loadingView = new ProgressBar(this);
+        loadingView.setIndeterminate(true);
+        loadingView.setIndeterminateTintList(
+                android.content.res.ColorStateList.valueOf(theme.primary));
+        loadingView.setContentDescription("Memuat aplikasi");
+        loadingView.setVisibility(View.GONE);
+        LinearLayout.LayoutParams loadingParams =
+                new LinearLayout.LayoutParams(dp(24), dp(24));
+        loadingParams.rightMargin = dp(10);
+        statusRow.addView(loadingView, loadingParams);
         statusView = new TextView(this);
         statusView.setTextSize(14);
         statusView.setTextColor(theme.onSurfaceVariant);
-        statusView.setPadding(0, dp(12), 0, dp(4));
-        root.addView(statusView);
+        statusRow.addView(statusView, new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        root.addView(statusRow);
 
         retryButton = new Button(this);
         retryButton.setText("Coba lagi");
@@ -249,6 +268,7 @@ public class PickerActivity extends Activity {
         }
         adapter.notifyDataSetChanged();
         if (candidates.isEmpty()) {
+            setLoading(true);
             statusView.setText("Memuat aplikasi terpasang…");
         } else if (shown.isEmpty()) {
             statusView.setText("Tidak ada aplikasi yang cocok dengan pencarian.");
@@ -269,8 +289,16 @@ public class PickerActivity extends Activity {
         return item;
     }
 
+    private void setLoading(boolean value) {
+        loading = value;
+        if (loadingView != null) {
+            loadingView.setVisibility(value ? View.VISIBLE : View.GONE);
+        }
+    }
+
     private void loadCandidates() {
         retryButton.setVisibility(View.GONE);
+        setLoading(true);
         statusView.setText("Memuat aplikasi terpasang…");
         executor.execute(() -> {
             try {
@@ -296,11 +324,13 @@ public class PickerActivity extends Activity {
                 main.post(() -> {
                     if (isFinishing() || isDestroyed()) return;
                     candidates = loaded;
+                    setLoading(false);
                     filter("");
                 });
             } catch (Throwable e) {
                 main.post(() -> {
                     if (isFinishing() || isDestroyed()) return;
+                    setLoading(false);
                     statusView.setText("Gagal memuat aplikasi: "
                             + e.getClass().getSimpleName()
                             + (e.getMessage() != null ? ": " + e.getMessage() : ""));
