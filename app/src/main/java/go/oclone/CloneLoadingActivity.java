@@ -200,9 +200,6 @@ public class CloneLoadingActivity extends Activity {
                     // Clone tampil di depan; layar loading selesai.
                     finish();
                 } else {
-                    LogStore.logCrash(this, "Clone mental kembali, gagal dibuka "
-                            + packageName
-                            + (launchError != null ? ": " + launchError : ""));
                     showError("Clone " + label + " gagal dibuka"
                             + (launchError != null ? ": " + launchError : ".")
                             + " Coba ketuk lagi dari daftar clone.");

@@ -10,7 +10,6 @@ import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
-import android.text.TextUtils;
 import android.text.method.LinkMovementMethod;
 import android.util.TypedValue;
 import android.view.Gravity;
@@ -23,7 +22,6 @@ import android.widget.ProgressBar;
 import android.widget.RadioButton;
 import android.widget.RadioGroup;
 import android.widget.ScrollView;
-import android.widget.Switch;
 import android.widget.TextView;
 
 import java.io.File;
@@ -51,8 +49,6 @@ public class SettingsActivity extends Activity {
     private TextView gmsStatus;
     private Button gmsButton;
     private ProgressBar gmsProgress;
-    private TextView logStatus;
-    private TextView logPreview;
     /** Ruang berisi clone pengguna / layanan Google Play, urut menaik. */
     private List<Integer> relevantRooms = new ArrayList<>(Collections.singletonList(1));
     /** Ruang yang sudah terpasang layanan Google Play, urut menaik. */
@@ -79,7 +75,6 @@ public class SettingsActivity extends Activity {
         } catch (Throwable ignored) {
         }
         refreshGmsStatus();
-        refreshLogStatus();
     }
 
     @Override
@@ -224,63 +219,6 @@ public class SettingsActivity extends Activity {
                 + "tidak ikut terhapus.");
         gmsHint.setPadding(0, dp(4), 0, 0);
         addToRoot(root, gmsHint);
-
-        // --- Log crash ---
-        addToRoot(root, sectionTitle("Log crash"));
-        addToRoot(root, body("Hanya mencatat proses yang mental kembali, "
-                + "crash, atau force close. Tersimpan di "
-                + "Android/data/go.oclone/files/crash_log/ dan tidak "
-                + "dikirim ke mana pun. Nonaktif secara "
-                + "bawaan. Mematikan opsi ini menghapus log beserta "
-                + "file-nya."));
-
-        LinearLayout logRow = new LinearLayout(this);
-        logRow.setOrientation(LinearLayout.HORIZONTAL);
-        logRow.setGravity(Gravity.CENTER_VERTICAL);
-        logRow.setMinimumHeight(dp(48));
-        TextView logLabel = new TextView(this);
-        logLabel.setText("Catat log crash");
-        logLabel.setTextSize(16);
-        logLabel.setTextColor(theme.onSurface);
-        logRow.addView(logLabel, new LinearLayout.LayoutParams(
-                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        Switch logSwitch = new Switch(this);
-        logSwitch.setChecked(LogStore.isEnabled(this));
-        logSwitch.setThumbTintList(ColorStateList.valueOf(theme.primary));
-        logSwitch.setTrackTintList(ColorStateList.valueOf(theme.primaryContainer));
-        logSwitch.setContentDescription("Catat log crash");
-        logSwitch.setOnCheckedChangeListener((button, checked) -> {
-            // Nyalakan: file log dibuat dan catatan crash otomatis
-            // tersimpan. Matikan: log beserta file-nya terhapus.
-            LogStore.setEnabled(this, checked);
-            refreshLogStatus();
-            toast(checked
-                    ? "Log crash dinyalakan."
-                    : "Log crash dimatikan dan file log dihapus.");
-        });
-        logRow.addView(logSwitch);
-        addToRoot(root, logRow);
-
-        logStatus = body("");
-        addToRoot(root, logStatus);
-
-        logPreview = new TextView(this);
-        logPreview.setTextSize(12);
-        logPreview.setTypeface(Typeface.MONOSPACE);
-        logPreview.setTextColor(theme.onSurfaceVariant);
-        logPreview.setMinLines(2);
-        logPreview.setMaxLines(2);
-        logPreview.setEllipsize(TextUtils.TruncateAt.END);
-        GradientDrawable previewBg = new GradientDrawable();
-        previewBg.setColor(theme.surfaceContainer);
-        previewBg.setCornerRadius(dp(12));
-        logPreview.setBackground(previewBg);
-        logPreview.setPadding(dp(12), dp(8), dp(12), dp(8));
-        LinearLayout.LayoutParams previewParams = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT);
-        previewParams.topMargin = dp(8);
-        root.addView(logPreview, previewParams);
 
         // --- Tentang ---
         addToRoot(root, sectionTitle("Tentang"));
@@ -598,18 +536,6 @@ public class SettingsActivity extends Activity {
         });
     }
 
-    private void refreshLogStatus() {
-        long logBytes = LogStore.totalBytes(this);
-        if (!LogStore.isEnabled(this)) {
-            logStatus.setText("Log crash nonaktif. File log tidak ada.");
-        } else if (logBytes > 0) {
-            logStatus.setText("Ukuran log crash: " + logBytes + " byte.");
-        } else {
-            logStatus.setText("Log crash aktif. Belum ada catatan crash.");
-        }
-        String preview = LogStore.lastLines(this, 2);
-        logPreview.setText(preview.isEmpty() ? "Belum ada catatan crash." : preview);
-    }
 
     private String appVersion() {
         try {

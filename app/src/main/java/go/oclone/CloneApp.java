@@ -86,9 +86,6 @@ public class CloneApp extends Application {
     @Override
     public void onCreate() {
         super.onCreate();
-        // Log crash: hanya crash/force close yang tercatat, dan hanya
-        // bila toggle-nya dinyalakan di Pengaturan.
-        LogStore.installCrashHandler(this);
         try {
             BlackBoxCore.get().doCreate();
         } catch (Throwable e) {

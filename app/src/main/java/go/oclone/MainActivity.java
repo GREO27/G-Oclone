@@ -145,7 +145,6 @@ public class MainActivity extends Activity {
             BlackBoxCore.get().addServiceAvailableCallback(() -> main.post(this::refreshClones));
         } catch (Throwable e) {
             setLoading(false, "Mesin clone tidak siap: " + describe(e));
-            LogStore.logCrash(this, "Mesin clone tidak siap, layar utama mental: " + describe(e));
         }
         // Jaga-jaga bila callback tidak pernah terpanggil.
         main.postDelayed(() -> {

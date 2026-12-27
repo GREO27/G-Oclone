@@ -337,19 +337,7 @@ public class CrashMonitor {
             Context context = BlackBoxCore.getContext();
             if (context == null) return;
 
-            // Mengikuti pengaturan log crash G'Oclone: opsi mati
-            // berarti pencatat bawaan tidak membuat log lagi.
-            boolean enabled = context
-                    .getSharedPreferences("goclone_prefs",
-                            Context.MODE_PRIVATE)
-                    .getBoolean("crash_log_enabled", false);
-            if (!enabled) return;
-
-            // Folder log di external files dir aplikasi:
-            // Android/data/go.oclone/files/crash_log/
-            File external = context.getExternalFilesDir(null);
-            File logDir = new File(external != null
-                    ? external : context.getFilesDir(), "crash_log");
+            File logDir = new File(context.getFilesDir(), "crash_logs");
             if (!logDir.exists()) {
                 logDir.mkdirs();
             }
