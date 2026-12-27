@@ -178,6 +178,7 @@ public class MainActivity extends Activity {
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(theme.background);
+        root.setGravity(Gravity.TOP);
         root.setPadding(dp(20), dp(16), dp(20), dp(20));
 
         // Top app bar: judul + titik tiga (Pengaturan).
@@ -207,7 +208,8 @@ public class MainActivity extends Activity {
         overflow.setOnClickListener(v ->
                 startActivity(new Intent(this, SettingsActivity.class)));
         appBar.addView(overflow, new LinearLayout.LayoutParams(dp(48), dp(48)));
-        root.addView(appBar);
+        root.addView(appBar, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(48)));
 
         TextView subtitle = new TextView(this);
         subtitle.setText("Clone aplikasi di ruang terpisah. Ketuk untuk membuka, tekan lama untuk menghapus.");
@@ -215,7 +217,9 @@ public class MainActivity extends Activity {
         subtitle.setTextColor(theme.onSurfaceVariant);
         subtitle.setLineSpacing(0, 1.3f);
         subtitle.setPadding(0, dp(4), 0, dp(12));
-        root.addView(subtitle);
+        root.addView(subtitle, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT));
 
         filesButton = new Button(this);
         filesButton.setText("Izinkan akses file (dibutuhkan clone)");
@@ -223,7 +227,10 @@ public class MainActivity extends Activity {
         filesButton.setAllCaps(false);
         filesButton.setTextColor(theme.onPrimaryContainer);
         filesButton.setBackground(roundedBg(theme.primaryContainer, 24));
-        filesButton.setMinHeight(dp(48));
+        filesButton.setMinHeight(dp(56));
+        filesButton.setGravity(Gravity.CENTER);
+        filesButton.setIncludeFontPadding(true);
+        filesButton.setPadding(dp(16), dp(12), dp(16), dp(12));
         Theme.flat(filesButton);
         filesButton.setOnClickListener(v -> {
             try {
@@ -232,7 +239,9 @@ public class MainActivity extends Activity {
                 toast("Tidak bisa membuka pengaturan akses file: " + describe(e));
             }
         });
-        root.addView(filesButton);
+        root.addView(filesButton, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT));
 
         LinearLayout statusRow = new LinearLayout(this);
         statusRow.setOrientation(LinearLayout.HORIZONTAL);
@@ -249,7 +258,9 @@ public class MainActivity extends Activity {
         statusView.setPadding(dp(8), 0, 0, 0);
         statusRow.addView(statusView, new LinearLayout.LayoutParams(
                 0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        root.addView(statusRow);
+        root.addView(statusRow, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT));
 
         listView = new ListView(this);
         listView.setDivider(null);
@@ -264,6 +275,9 @@ public class MainActivity extends Activity {
         addButton.setTextColor(theme.onPrimary);
         addButton.setBackground(roundedBg(theme.primary, 28));
         addButton.setMinHeight(dp(56));
+        addButton.setGravity(Gravity.CENTER);
+        addButton.setIncludeFontPadding(true);
+        addButton.setPadding(dp(16), dp(12), dp(16), dp(12));
         Theme.flat(addButton);
         addButton.setOnClickListener(v -> openPicker());
         LinearLayout.LayoutParams addParams = new LinearLayout.LayoutParams(
@@ -271,7 +285,9 @@ public class MainActivity extends Activity {
         addParams.topMargin = dp(12);
         root.addView(addButton, addParams);
 
-        setContentView(root);
+        setContentView(root, new ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT));
         setLoading(true, "Menyiapkan ruang clone…");
     }
 

@@ -120,6 +120,7 @@ public class PickerActivity extends Activity {
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(theme.background);
+        root.setGravity(Gravity.TOP);
         root.setPadding(dp(20), dp(16), dp(20), dp(20));
 
         // Bar atas: tombol kembali + judul pill setinggi icon pengaturan.
@@ -147,7 +148,8 @@ public class PickerActivity extends Activity {
                 ViewGroup.LayoutParams.WRAP_CONTENT, dp(48));
         titleParams.leftMargin = dp(12);
         appBar.addView(title, titleParams);
-        root.addView(appBar);
+        root.addView(appBar, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(48)));
 
         TextView subtitle = new TextView(this);
         subtitle.setText("Ketuk aplikasi untuk membuat clone-nya.");
@@ -180,7 +182,10 @@ public class PickerActivity extends Activity {
         retryButton.setAllCaps(false);
         retryButton.setTextColor(theme.onPrimaryContainer);
         retryButton.setBackground(roundedBg(theme.primaryContainer, 24));
-        retryButton.setMinHeight(dp(48));
+        retryButton.setMinHeight(dp(56));
+        retryButton.setGravity(Gravity.CENTER);
+        retryButton.setIncludeFontPadding(true);
+        retryButton.setPadding(dp(16), dp(12), dp(16), dp(12));
         Theme.flat(retryButton);
         retryButton.setVisibility(View.GONE);
         retryButton.setOnClickListener(v -> loadCandidates());
@@ -224,7 +229,9 @@ public class PickerActivity extends Activity {
             }
         });
 
-        setContentView(root);
+        setContentView(root, new ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT));
     }
 
     private void filter(String queryText) {

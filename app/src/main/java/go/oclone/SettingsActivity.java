@@ -1,7 +1,9 @@
 package go.oclone;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.Intent;
+import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageInfo;
 import android.content.res.ColorStateList;
 import android.graphics.Typeface;
@@ -30,11 +32,13 @@ import java.io.File;
 import java.io.FileInputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 import top.niunaijun.blackbox.BlackBoxCore;
+import top.niunaijun.blackbox.core.GmsCore;
 import top.niunaijun.blackbox.core.system.user.BUserInfo;
 import top.niunaijun.blackbox.entity.pm.InstallResult;
 
@@ -55,6 +59,8 @@ public class SettingsActivity extends Activity {
     private ProgressBar gmsProgress;
     private TextView logStatus;
     private TextView logPreview;
+    private boolean gmsInstalled;
+    private boolean gmsBusy;
 
     private int dp(int value) {
         return (int) TypedValue.applyDimension(
@@ -110,8 +116,9 @@ public class SettingsActivity extends Activity {
         button.setTextSize(14);
         button.setTextColor(theme.onPrimaryContainer);
         button.setMinHeight(dp(56));
+        button.setGravity(Gravity.CENTER);
         button.setPadding(dp(16), dp(12), dp(16), dp(12));
-        button.setIncludeFontPadding(false);
+        button.setIncludeFontPadding(true);
         button.setAllCaps(false);
         Theme.flat(button);
         GradientDrawable bg = new GradientDrawable();
@@ -119,7 +126,8 @@ public class SettingsActivity extends Activity {
         bg.setCornerRadius(dp(24));
         button.setBackground(bg);
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp(56));
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT);
         params.topMargin = dp(8);
         button.setLayoutParams(params);
         return button;
@@ -180,9 +188,24 @@ public class SettingsActivity extends Activity {
         gmsRow.setOrientation(LinearLayout.HORIZONTAL);
         gmsRow.setGravity(Gravity.CENTER_VERTICAL);
         gmsButton = tonalButton("Pasang layanan Google Play");
-        gmsButton.setOnClickListener(v -> installGms());
+        gmsButton.setOnClickListener(v -> {
+            if (gmsBusy) return;
+            if (gmsInstalled) {
+                toast("Tekan lama untuk menghapus layanan Google Play "
+                        + "dari ruang clone.");
+            } else {
+                installGms();
+            }
+        });
+        gmsButton.setOnLongClickListener(v -> {
+            if (!gmsBusy && gmsInstalled) {
+                confirmUninstallGms();
+                return true;
+            }
+            return false;
+        });
         LinearLayout.LayoutParams gmsButtonParams = new LinearLayout.LayoutParams(
-                0, dp(56), 1f);
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
         gmsButtonParams.topMargin = dp(8);
         gmsRow.addView(gmsButton, gmsButtonParams);
         gmsProgress = Theme.loadingIndicator(this, theme.primary);
@@ -196,6 +219,11 @@ public class SettingsActivity extends Activity {
                 ViewGroup.LayoutParams.WRAP_CONTENT);
         gmsRowParams.bottomMargin = dp(8);
         root.addView(gmsRow, gmsRowParams);
+        TextView gmsHint = body("Tekan lama tombol di atas untuk menghapus "
+                + "layanan Google Play dari ruang clone. Clone pengguna "
+                + "tidak ikut terhapus.");
+        gmsHint.setTextSize(12);
+        root.addView(gmsHint);
 
         // --- Log aktivitas ---
         root.addView(sectionTitle("Log aktivitas"));
@@ -300,8 +328,11 @@ public class SettingsActivity extends Activity {
             final boolean done = installed;
             main.post(() -> {
                 if (isFinishing() || isDestroyed()) return;
+                gmsInstalled = done;
                 gmsStatus.setText(text);
-                gmsButton.setEnabled(!done);
+                // Tetap aktif saat terpasang agar tekan lama untuk
+                // menghapus bisa diterima; ketukan biasa hanya petunjuk.
+                gmsButton.setEnabled(!gmsBusy);
                 gmsButton.setText(done
                         ? "Sudah terpasang"
                         : "Pasang layanan Google Play");
@@ -310,6 +341,7 @@ public class SettingsActivity extends Activity {
     }
 
     private void installGms() {
+        gmsBusy = true;
         gmsButton.setEnabled(false);
         gmsProgress.setVisibility(View.VISIBLE);
         gmsStatus.setText("Memasang ke ruang clone…");
@@ -334,6 +366,69 @@ public class SettingsActivity extends Activity {
             final String text = result;
             main.post(() -> {
                 if (isFinishing() || isDestroyed()) return;
+                gmsBusy = false;
+                gmsProgress.setVisibility(View.GONE);
+                gmsStatus.setText(text);
+                refreshGmsStatus();
+            });
+        });
+    }
+
+    private void confirmUninstallGms() {
+        new AlertDialog.Builder(this, theme.dialogTheme())
+                .setTitle("Hapus layanan Google Play?")
+                .setMessage("Paket layanan Google Play akan dihapus dari "
+                        + "ruang clone. Clone pengguna dan datanya tidak "
+                        + "ikut terhapus. Aplikasi clone yang memerlukannya "
+                        + "dapat menampilkan peringatan lagi.")
+                .setPositiveButton("Hapus", (dialog, which) -> uninstallGms())
+                .setNegativeButton("Batal", null)
+                .show();
+    }
+
+    private void uninstallGms() {
+        gmsBusy = true;
+        gmsButton.setEnabled(false);
+        gmsProgress.setVisibility(View.VISIBLE);
+        gmsStatus.setText("Menghapus dari ruang clone…");
+        executor.execute(() -> {
+            String result;
+            try {
+                int userId = cloneUserId();
+                // API engine: menghapus semua paket GOOGLE_SERVICE dan
+                // GOOGLE_APP dari ruang clone, bukan clone pengguna.
+                boolean removed = BlackBoxCore.get().uninstallGms(userId);
+                List<String> remaining = new ArrayList<>();
+                List<ApplicationInfo> installed =
+                        BlackBoxCore.get().getInstalledApplications(0, userId);
+                if (installed != null) {
+                    for (ApplicationInfo info : installed) {
+                        if (GmsCore.isGoogleAppOrService(info.packageName)) {
+                            remaining.add(info.packageName);
+                        }
+                    }
+                }
+                if (removed && remaining.isEmpty()) {
+                    result = "Status: belum terpasang. Layanan Google Play "
+                            + "sudah dihapus dari ruang clone.";
+                    LogStore.log(this,
+                            "Layanan Google Play dihapus dari ruang clone");
+                } else {
+                    result = "Penghapusan belum tuntas. Paket yang masih "
+                            + "ada: " + remaining;
+                    LogStore.log(this, "Penghapusan layanan Google Play "
+                            + "belum tuntas, tersisa: " + remaining);
+                }
+            } catch (Throwable e) {
+                result = "Gagal menghapus: " + e.getClass().getSimpleName()
+                        + (e.getMessage() != null ? ": " + e.getMessage() : "");
+                LogStore.log(this,
+                        "Gagal menghapus layanan Google Play: " + result);
+            }
+            final String text = result;
+            main.post(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                gmsBusy = false;
                 gmsProgress.setVisibility(View.GONE);
                 gmsStatus.setText(text);
                 refreshGmsStatus();
