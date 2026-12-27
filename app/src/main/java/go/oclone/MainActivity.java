@@ -464,103 +464,24 @@ public class MainActivity extends Activity {
                     + item.packageName);
             return;
         }
-        LogStore.log(this, "Clone dibuka: " + item.packageName);
+        // Layar loading penuh (icon clone besar + nama), bukan popup.
+        // Launch dan percobaan ulangnya dikerjakan CloneLoadingActivity
+        // di latar belakang; kegagalan ditampilkan di layar itu.
         setLoading(false, "Membuka clone " + item.label + "…");
-        final AlertDialog loadingDialog = showCloneLoading(item);
-        executor.execute(() -> {
-            boolean ok = false;
-            String error = null;
-            // launchApk mengembalikan false bila launch intent tidak
-            // ditemukan, dan service engine bisa belum siap sesudah
-            // proses host baru hidup. Coba ulang terbatas, catat tiap
-            // percobaan, jangan diam-diam mental ke halaman awal.
-            for (int attempt = 1; attempt <= 3 && !ok; attempt++) {
-                try {
-                    BlackBoxCore core = BlackBoxCore.get();
-                    if (!core.isServicesAvailable()) {
-                        core.areServicesAvailable();
-                        core.waitForServicesAvailable(2000);
-                    }
-                    ok = core.launchApk(item.packageName, userId);
-                    error = ok ? null
-                            : "launch intent tidak ditemukan atau service belum siap";
-                } catch (Throwable e) {
-                    ok = false;
-                    error = describe(e);
-                }
-                LogStore.log(this, "Percobaan buka clone " + item.packageName
-                        + " ke-" + attempt + ": " + (ok ? "berhasil" : "gagal"
-                        + (error != null ? " (" + error + ")" : "")));
-                if (!ok && attempt < 3) {
-                    try {
-                        Thread.sleep(700);
-                    } catch (InterruptedException ie) {
-                        Thread.currentThread().interrupt();
-                        break;
-                    }
-                }
-            }
-            final boolean launched = ok;
-            final String launchError = error;
-            launching.set(false);
-            main.post(() -> {
-                if (loadingDialog != null && loadingDialog.isShowing()) {
-                    loadingDialog.dismiss();
-                }
-                if (isFinishing() || isDestroyed()) return;
-                setLoading(false, launched
-                        ? "Clone " + item.label + " dibuka."
-                        : "Clone " + item.label + " gagal dibuka"
-                                + (launchError != null ? ": " + launchError : ".")
-                                + " Coba ketuk lagi.");
-                if (!launched) {
-                    toast("Clone " + item.label + " gagal dibuka. Coba ketuk lagi.");
-                    LogStore.log(this, "Clone gagal dibuka " + item.packageName
-                            + (launchError != null ? ": " + launchError : ""));
-                }
-            });
-        });
-    }
-
-    /**
-     * Loading screen saat masuk clone (diminta kembali oleh Greo):
-     * icon clone + indikator Material 3 lewat helper bertema Material
-     * Components + teks membuka, mengikuti tema terpilih. Dialog
-     * ditutup sesudah launch berhasil/gagal di launchClone.
-     */
-    private AlertDialog showCloneLoading(CloneItem item) {
+        Intent intent = new Intent(this, CloneLoadingActivity.class);
+        intent.putExtra(CloneLoadingActivity.EXTRA_PACKAGE, item.packageName);
+        intent.putExtra(CloneLoadingActivity.EXTRA_LABEL, item.label);
+        intent.putExtra(CloneLoadingActivity.EXTRA_USER_ID, userId);
         try {
-            LinearLayout box = new LinearLayout(this);
-            box.setOrientation(LinearLayout.VERTICAL);
-            box.setGravity(Gravity.CENTER_HORIZONTAL);
-            box.setBackgroundColor(theme.background);
-            box.setPadding(dp(24), dp(24), dp(24), dp(24));
-            ImageView icon = new ImageView(this);
-            if (item.icon != null) icon.setImageDrawable(item.icon);
-            icon.setContentDescription(item.label);
-            box.addView(icon, new LinearLayout.LayoutParams(dp(64), dp(64)));
-            ProgressBar indicator = Theme.loadingIndicator(this, theme.primary);
-            LinearLayout.LayoutParams indParams =
-                    new LinearLayout.LayoutParams(dp(40), dp(40));
-            indParams.topMargin = dp(16);
-            box.addView(indicator, indParams);
-            TextView label = new TextView(this);
-            label.setText("Membuka " + item.label + "…");
-            label.setTextSize(16);
-            label.setTextColor(theme.onSurface);
-            label.setGravity(Gravity.CENTER);
-            label.setPadding(0, dp(16), 0, 0);
-            box.addView(label);
-            AlertDialog dialog = new AlertDialog.Builder(this, theme.dialogTheme())
-                    .setView(box)
-                    .setCancelable(false)
-                    .create();
-            dialog.show();
-            return dialog;
+            startActivity(intent);
         } catch (Throwable e) {
-            // Loading gagal dibuat tidak boleh menggagalkan launch clone.
-            LogStore.log(this, "Loading clone gagal ditampilkan: " + describe(e));
-            return null;
+            LogStore.log(this, "Layar loading clone gagal dibuka "
+                    + item.packageName + ": " + describe(e));
+            setLoading(false, "Clone " + item.label + " gagal dibuka: "
+                    + describe(e) + " Coba ketuk lagi.");
+            toast("Clone " + item.label + " gagal dibuka. Coba ketuk lagi.");
+        } finally {
+            launching.set(false);
         }
     }
 

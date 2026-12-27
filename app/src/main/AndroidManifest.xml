@@ -31,6 +31,13 @@
             android:label="Pilih aplikasi" />
 
         <activity
+            android:name=".CloneLoadingActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:configChanges="orientation|screenSize|keyboardHidden"
+            android:label="Membuka clone" />
+
+        <activity
             android:name=".SettingsActivity"
             android:exported="false"
             android:label="Pengaturan" />

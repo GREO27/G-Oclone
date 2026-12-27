@@ -4,7 +4,7 @@ import android.content.Context;
 
 import java.io.File;
 import java.io.BufferedReader;
-import java.io.FileReader;
+import java.io.RandomAccessFile;
 import java.io.FileWriter;
 import java.io.IOException;
 import java.text.SimpleDateFormat;
@@ -57,14 +57,26 @@ final class LogStore {
         }
     }
 
-    /** Baris log terakhir, untuk pratinjau di Pengaturan. */
+    /**
+     * Baris log terakhir, untuk pratinjau di Pengaturan. Hanya ekor
+     * file yang dibaca (maksimal 64 KB terakhir), bukan seluruh file,
+     * agar membuka Pengaturan tidak berat. Tetap panggil dari latar
+     * belakang, bukan thread utama.
+     */
     static String lastLines(Context context, int count) {
         File file = file(context);
         if (!file.exists() || file.length() == 0) return "";
         ArrayDeque<String> tail = new ArrayDeque<>();
-        try (BufferedReader reader = new BufferedReader(new FileReader(file))) {
+        try (RandomAccessFile raf = new RandomAccessFile(file, "r")) {
+            long length = raf.length();
+            long start = Math.max(0, length - 64 * 1024);
+            raf.seek(start);
+            if (start > 0) raf.readLine(); // buang baris terpotong
             String line;
-            while ((line = reader.readLine()) != null) {
+            while ((line = raf.readLine()) != null) {
+                // RandomAccessFile membaca byte; log kita ASCII/UTF-8
+                // sederhana, kembalikan ke UTF-8 agar tidak rusak.
+                line = new String(line.getBytes("ISO-8859-1"), "UTF-8");
                 if (line.trim().isEmpty()) continue;
                 tail.addLast(line);
                 while (tail.size() > count) tail.removeFirst();

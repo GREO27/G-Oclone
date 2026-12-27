@@ -50,7 +50,10 @@ public class SettingsActivity extends Activity {
 
     private static final int REQUEST_EXPORT_LOG = 42;
 
+    /** Status/pasang/hapus layanan Google: bisa lama, jangan antre di UI. */
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
+    /** Baca/hapus/export file log, terpisah dari pekerjaan layanan Google. */
+    private final ExecutorService ioExecutor = Executors.newSingleThreadExecutor();
     private final Handler main = new Handler(Looper.getMainLooper());
 
     private Theme theme;
@@ -81,13 +84,19 @@ public class SettingsActivity extends Activity {
             BlackBoxCore.get().onAfterMainActivityOnCreate(this);
         } catch (Throwable ignored) {
         }
-        refreshGmsStatus();
-        refreshLogStatus();
+        // Pekerjaan berat (status layanan Google, baca file log)
+        // dimulai sesudah layar tampil, semuanya di latar belakang.
+        // Membuka Pengaturan tidak boleh menunggu pekerjaan itu.
+        main.post(() -> {
+            refreshGmsStatus();
+            refreshLogStatus();
+        });
     }
 
     @Override
     protected void onDestroy() {
         executor.shutdownNow();
+        ioExecutor.shutdownNow();
         super.onDestroy();
     }
 
@@ -182,7 +191,7 @@ public class SettingsActivity extends Activity {
         root.addView(body("Memasang layanan Google Play ke ruang clone. "
                 + "Diperlukan aplikasi clone yang memeriksanya, misalnya WhatsApp. "
                 + "Login akun Google di dalam clone tidak dijamin berhasil."));
-        gmsStatus = body("");
+        gmsStatus = body("Status: memeriksa…");
         gmsStatus.setPadding(0, dp(8), 0, 0);
         root.addView(gmsStatus);
 
@@ -210,8 +219,9 @@ public class SettingsActivity extends Activity {
                 0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
         gmsButtonParams.topMargin = dp(8);
         gmsRow.addView(gmsButton, gmsButtonParams);
+        gmsButton.setEnabled(false);
         gmsProgress = Theme.loadingIndicator(this, theme.primary);
-        gmsProgress.setVisibility(View.GONE);
+        gmsProgress.setVisibility(View.VISIBLE);
         LinearLayout.LayoutParams progressParams =
                 new LinearLayout.LayoutParams(dp(32), dp(32));
         progressParams.leftMargin = dp(12);
@@ -292,11 +302,13 @@ public class SettingsActivity extends Activity {
 
         Button deleteButton = tonalButton("Hapus log");
         deleteButton.setTextColor(theme.error);
-        deleteButton.setOnClickListener(v -> {
+        deleteButton.setOnClickListener(v -> ioExecutor.execute(() -> {
             boolean ok = LogStore.delete(this);
-            toast(ok ? "Log dihapus." : "Log gagal dihapus.");
-            refreshLogStatus();
-        });
+            main.post(() -> {
+                toast(ok ? "Log dihapus." : "Log gagal dihapus.");
+                refreshLogStatus();
+            });
+        }));
         root.addView(deleteButton);
 
         // --- Tentang ---
@@ -324,6 +336,10 @@ public class SettingsActivity extends Activity {
     }
 
     private void refreshGmsStatus() {
+        if (!gmsBusy) {
+            gmsProgress.setVisibility(View.VISIBLE);
+            gmsButton.setEnabled(false);
+        }
         executor.execute(() -> {
             String status;
             boolean installed = false;
@@ -341,6 +357,7 @@ public class SettingsActivity extends Activity {
             main.post(() -> {
                 if (isFinishing() || isDestroyed()) return;
                 gmsInstalled = done;
+                if (!gmsBusy) gmsProgress.setVisibility(View.GONE);
                 gmsStatus.setText(text);
                 // Tetap aktif saat terpasang agar tekan lama untuk
                 // menghapus bisa diterima; ketukan biasa hanya petunjuk.
@@ -448,27 +465,44 @@ public class SettingsActivity extends Activity {
         });
     }
 
+    /**
+     * Status dan pratinjau log dibaca di latar belakang. Di v0.3.2
+     * pembacaan ini berjalan di thread utama saat Pengaturan dibuka
+     * (seluruh file log + 100 baris ke kotak teks) dan membuat layar
+     * tidak ada tanggapan. Sekarang layar tampil dulu dengan teks
+     * memuat, hasilnya menyusul.
+     */
     private void refreshLogStatus() {
-        File file = LogStore.file(this);
-        if (file.exists() && file.length() > 0) {
-            logStatus.setText("Ukuran file log: " + file.length() + " byte.");
-        } else {
-            logStatus.setText("Belum ada catatan log.");
-        }
         boolean enabled = LogStore.isEnabled(this);
         logPreview.setVisibility(enabled ? View.VISIBLE : View.GONE);
-        if (enabled) {
-            String preview = LogStore.lastLines(this, 100);
-            logPreview.setText(preview.isEmpty() ? "Belum ada catatan." : preview);
-            // Mulai dari baris terakhir.
-            logPreview.post(() -> {
-                if (logPreview.getLayout() != null) {
-                    int y = logPreview.getLayout().getLineTop(
-                            logPreview.getLineCount()) - logPreview.getHeight();
-                    logPreview.scrollTo(0, Math.max(0, y));
+        if (enabled) logPreview.setText("Memuat catatan log…");
+        logStatus.setText("Memeriksa file log…");
+        ioExecutor.execute(() -> {
+            File file = LogStore.file(this);
+            long size = file.exists() ? file.length() : 0;
+            String preview = enabled ? LogStore.lastLines(this, 100) : "";
+            main.post(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                logStatus.setText(size > 0
+                        ? "Ukuran file log: " + size + " byte."
+                        : "Belum ada catatan log.");
+                boolean nowEnabled = LogStore.isEnabled(this);
+                logPreview.setVisibility(nowEnabled ? View.VISIBLE : View.GONE);
+                if (nowEnabled) {
+                    logPreview.setText(preview.isEmpty()
+                            ? "Belum ada catatan." : preview);
+                    // Mulai dari baris terakhir.
+                    logPreview.post(() -> {
+                        if (logPreview.getLayout() != null) {
+                            int y = logPreview.getLayout().getLineTop(
+                                    logPreview.getLineCount())
+                                    - logPreview.getHeight();
+                            logPreview.scrollTo(0, Math.max(0, y));
+                        }
+                    });
                 }
             });
-        }
+        });
     }
 
     private String appVersion() {
@@ -502,7 +536,7 @@ public class SettingsActivity extends Activity {
         }
         Uri uri = data.getData();
         if (uri == null) return;
-        executor.execute(() -> {
+        ioExecutor.execute(() -> {
             boolean ok = false;
             try (InputStream in = new FileInputStream(LogStore.file(this));
                  OutputStream out = getContentResolver().openOutputStream(uri)) {
