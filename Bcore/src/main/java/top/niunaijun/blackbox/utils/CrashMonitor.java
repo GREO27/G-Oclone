@@ -336,7 +336,7 @@ public class CrashMonitor {
         try {
             Context context = BlackBoxCore.getContext();
             if (context == null) return;
-
+            
             File logDir = new File(context.getFilesDir(), "crash_logs");
             if (!logDir.exists()) {
                 logDir.mkdirs();
