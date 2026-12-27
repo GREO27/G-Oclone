@@ -12,7 +12,7 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
-import android.text.TextUtils;
+import android.text.method.ScrollingMovementMethod;
 import android.text.method.LinkMovementMethod;
 import android.util.TypedValue;
 import android.view.Gravity;
@@ -115,9 +115,11 @@ public class SettingsActivity extends Activity {
         button.setText(text);
         button.setTextSize(14);
         button.setTextColor(theme.onPrimaryContainer);
-        button.setMinHeight(dp(56));
+        button.setMinHeight(dp(64));
         button.setGravity(Gravity.CENTER);
-        button.setPadding(dp(16), dp(12), dp(16), dp(12));
+        button.setPadding(dp(16), dp(16), dp(16), dp(16));
+        button.setSingleLine(true);
+        button.setLineSpacing(0, 1.2f);
         button.setIncludeFontPadding(true);
         button.setAllCaps(false);
         Theme.flat(button);
@@ -260,14 +262,24 @@ public class SettingsActivity extends Activity {
         logPreview.setTextSize(12);
         logPreview.setTypeface(Typeface.MONOSPACE);
         logPreview.setTextColor(theme.onSurfaceVariant);
-        logPreview.setMinLines(2);
-        logPreview.setMaxLines(2);
-        logPreview.setEllipsize(TextUtils.TruncateAt.END);
+        // Kotak log 4 baris yang dapat di-scroll; disembunyikan
+        // bila opsi log dimatikan (di refreshLogStatus).
+        logPreview.setMinLines(4);
+        logPreview.setMaxLines(4);
+        logPreview.setMovementMethod(new ScrollingMovementMethod());
+        logPreview.setVerticalScrollBarEnabled(true);
+        logPreview.setScrollbarFadingEnabled(false);
+        logPreview.setOnTouchListener((v, event) -> {
+            // Scroll di dalam kotak log tidak ikut menggeser halaman.
+            v.getParent().requestDisallowInterceptTouchEvent(true);
+            return false;
+        });
         GradientDrawable previewBg = new GradientDrawable();
         previewBg.setColor(theme.surfaceContainer);
         previewBg.setCornerRadius(dp(12));
         logPreview.setBackground(previewBg);
-        logPreview.setPadding(dp(12), dp(8), dp(12), dp(8));
+        logPreview.setPadding(dp(12), dp(12), dp(12), dp(12));
+        logPreview.setLineSpacing(0, 1.3f);
         LinearLayout.LayoutParams previewParams = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -443,8 +455,20 @@ public class SettingsActivity extends Activity {
         } else {
             logStatus.setText("Belum ada catatan log.");
         }
-        String preview = LogStore.lastLines(this, 2);
-        logPreview.setText(preview.isEmpty() ? "Belum ada catatan." : preview);
+        boolean enabled = LogStore.isEnabled(this);
+        logPreview.setVisibility(enabled ? View.VISIBLE : View.GONE);
+        if (enabled) {
+            String preview = LogStore.lastLines(this, 100);
+            logPreview.setText(preview.isEmpty() ? "Belum ada catatan." : preview);
+            // Mulai dari baris terakhir.
+            logPreview.post(() -> {
+                if (logPreview.getLayout() != null) {
+                    int y = logPreview.getLayout().getLineTop(
+                            logPreview.getLineCount()) - logPreview.getHeight();
+                    logPreview.scrollTo(0, Math.max(0, y));
+                }
+            });
+        }
     }
 
     private String appVersion() {

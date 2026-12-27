@@ -216,7 +216,7 @@ public class MainActivity extends Activity {
         subtitle.setTextSize(14);
         subtitle.setTextColor(theme.onSurfaceVariant);
         subtitle.setLineSpacing(0, 1.3f);
-        subtitle.setPadding(0, dp(4), 0, dp(12));
+        subtitle.setPadding(0, dp(12), 0, 0);
         root.addView(subtitle, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT));
@@ -227,10 +227,10 @@ public class MainActivity extends Activity {
         filesButton.setAllCaps(false);
         filesButton.setTextColor(theme.onPrimaryContainer);
         filesButton.setBackground(roundedBg(theme.primaryContainer, 24));
-        filesButton.setMinHeight(dp(56));
+        filesButton.setMinHeight(dp(64));
         filesButton.setGravity(Gravity.CENTER);
         filesButton.setIncludeFontPadding(true);
-        filesButton.setPadding(dp(16), dp(12), dp(16), dp(12));
+        filesButton.setPadding(dp(16), dp(16), dp(16), dp(16));
         Theme.flat(filesButton);
         filesButton.setOnClickListener(v -> {
             try {
@@ -246,16 +246,19 @@ public class MainActivity extends Activity {
         LinearLayout statusRow = new LinearLayout(this);
         statusRow.setOrientation(LinearLayout.HORIZONTAL);
         statusRow.setGravity(Gravity.CENTER_VERTICAL);
-        statusRow.setPadding(0, dp(8), 0, dp(8));
+        statusRow.setPadding(0, dp(8), 0, dp(12));
 
         progressView = Theme.loadingIndicator(this, theme.primary);
         progressView.setVisibility(View.GONE);
-        statusRow.addView(progressView, new LinearLayout.LayoutParams(dp(24), dp(24)));
+        LinearLayout.LayoutParams progressParams =
+                new LinearLayout.LayoutParams(dp(24), dp(24));
+        progressParams.rightMargin = dp(8);
+        statusRow.addView(progressView, progressParams);
 
         statusView = new TextView(this);
         statusView.setTextSize(14);
         statusView.setTextColor(theme.onSurfaceVariant);
-        statusView.setPadding(dp(8), 0, 0, 0);
+        statusView.setPadding(0, 0, 0, 0);
         statusRow.addView(statusView, new LinearLayout.LayoutParams(
                 0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         root.addView(statusRow, new LinearLayout.LayoutParams(
@@ -274,10 +277,10 @@ public class MainActivity extends Activity {
         addButton.setAllCaps(false);
         addButton.setTextColor(theme.onPrimary);
         addButton.setBackground(roundedBg(theme.primary, 28));
-        addButton.setMinHeight(dp(56));
+        addButton.setMinHeight(dp(64));
         addButton.setGravity(Gravity.CENTER);
         addButton.setIncludeFontPadding(true);
-        addButton.setPadding(dp(16), dp(12), dp(16), dp(12));
+        addButton.setPadding(dp(16), dp(16), dp(16), dp(16));
         Theme.flat(addButton);
         addButton.setOnClickListener(v -> openPicker());
         LinearLayout.LayoutParams addParams = new LinearLayout.LayoutParams(
@@ -463,6 +466,7 @@ public class MainActivity extends Activity {
         }
         LogStore.log(this, "Clone dibuka: " + item.packageName);
         setLoading(false, "Membuka clone " + item.label + "…");
+        final AlertDialog loadingDialog = showCloneLoading(item);
         executor.execute(() -> {
             boolean ok = false;
             String error = null;
@@ -500,6 +504,9 @@ public class MainActivity extends Activity {
             final String launchError = error;
             launching.set(false);
             main.post(() -> {
+                if (loadingDialog != null && loadingDialog.isShowing()) {
+                    loadingDialog.dismiss();
+                }
                 if (isFinishing() || isDestroyed()) return;
                 setLoading(false, launched
                         ? "Clone " + item.label + " dibuka."
@@ -513,6 +520,48 @@ public class MainActivity extends Activity {
                 }
             });
         });
+    }
+
+    /**
+     * Loading screen saat masuk clone (diminta kembali oleh Greo):
+     * icon clone + indikator Material 3 lewat helper bertema Material
+     * Components + teks membuka, mengikuti tema terpilih. Dialog
+     * ditutup sesudah launch berhasil/gagal di launchClone.
+     */
+    private AlertDialog showCloneLoading(CloneItem item) {
+        try {
+            LinearLayout box = new LinearLayout(this);
+            box.setOrientation(LinearLayout.VERTICAL);
+            box.setGravity(Gravity.CENTER_HORIZONTAL);
+            box.setBackgroundColor(theme.background);
+            box.setPadding(dp(24), dp(24), dp(24), dp(24));
+            ImageView icon = new ImageView(this);
+            if (item.icon != null) icon.setImageDrawable(item.icon);
+            icon.setContentDescription(item.label);
+            box.addView(icon, new LinearLayout.LayoutParams(dp(64), dp(64)));
+            ProgressBar indicator = Theme.loadingIndicator(this, theme.primary);
+            LinearLayout.LayoutParams indParams =
+                    new LinearLayout.LayoutParams(dp(40), dp(40));
+            indParams.topMargin = dp(16);
+            box.addView(indicator, indParams);
+            TextView label = new TextView(this);
+            label.setText("Membuka " + item.label + "…");
+            label.setTextSize(16);
+            label.setTextColor(theme.onSurface);
+            label.setGravity(Gravity.CENTER);
+            label.setPadding(0, dp(16), 0, 0);
+            box.addView(label);
+            AlertDialog dialog = new AlertDialog.Builder(this, theme.dialogTheme())
+                    .setView(box)
+                    .setCancelable(false)
+                    .create();
+            dialog.show();
+            return dialog;
+        } catch (Throwable e) {
+            // Loading gagal dibuat tidak boleh menggagalkan launch clone.
+            LogStore.log(this, "Loading clone gagal ditampilkan: " + describe(e));
+            return null;
+        }
     }
 
     private void confirmDelete(CloneItem item) {

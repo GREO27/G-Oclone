@@ -123,18 +123,11 @@ public class PickerActivity extends Activity {
         root.setGravity(Gravity.TOP);
         root.setPadding(dp(20), dp(16), dp(20), dp(20));
 
-        // Bar atas: tombol kembali + judul pill setinggi icon pengaturan.
+        // Bar atas: judul pill di kiri, tombol kembali di kanan
+        // (seperti posisi opsi pengaturan di layar utama).
         LinearLayout appBar = new LinearLayout(this);
         appBar.setOrientation(LinearLayout.HORIZONTAL);
         appBar.setGravity(Gravity.CENTER_VERTICAL);
-
-        ImageButton back = new ImageButton(this);
-        back.setImageResource(R.drawable.ic_arrow_back);
-        back.setColorFilter(theme.onSurface);
-        back.setBackground(roundedBg(theme.surfaceContainer, 24));
-        back.setContentDescription("Kembali");
-        back.setOnClickListener(v -> finish());
-        appBar.addView(back, new LinearLayout.LayoutParams(dp(48), dp(48)));
 
         TextView title = new TextView(this);
         title.setText("Pilih aplikasi");
@@ -144,10 +137,19 @@ public class PickerActivity extends Activity {
         title.setGravity(Gravity.CENTER_VERTICAL);
         title.setBackground(roundedBg(theme.surfaceContainer, 24));
         title.setPadding(dp(20), 0, dp(20), 0);
-        LinearLayout.LayoutParams titleParams = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, dp(48));
-        titleParams.leftMargin = dp(12);
-        appBar.addView(title, titleParams);
+        appBar.addView(title, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, dp(48)));
+        View spacer = new View(this);
+        appBar.addView(spacer, new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+        ImageButton back = new ImageButton(this);
+        back.setImageResource(R.drawable.ic_arrow_back);
+        back.setColorFilter(theme.onSurface);
+        back.setBackground(roundedBg(theme.surfaceContainer, 24));
+        back.setContentDescription("Kembali");
+        back.setOnClickListener(v -> finish());
+        appBar.addView(back, new LinearLayout.LayoutParams(dp(48), dp(48)));
         root.addView(appBar, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, dp(48)));
 
@@ -156,6 +158,7 @@ public class PickerActivity extends Activity {
         subtitle.setTextSize(14);
         subtitle.setTextColor(theme.onSurfaceVariant);
         subtitle.setPadding(0, dp(12), 0, dp(12));
+        subtitle.setLineSpacing(0, 1.3f);
         root.addView(subtitle);
 
         EditText search = new EditText(this);
@@ -182,10 +185,10 @@ public class PickerActivity extends Activity {
         retryButton.setAllCaps(false);
         retryButton.setTextColor(theme.onPrimaryContainer);
         retryButton.setBackground(roundedBg(theme.primaryContainer, 24));
-        retryButton.setMinHeight(dp(56));
+        retryButton.setMinHeight(dp(64));
         retryButton.setGravity(Gravity.CENTER);
         retryButton.setIncludeFontPadding(true);
-        retryButton.setPadding(dp(16), dp(12), dp(16), dp(12));
+        retryButton.setPadding(dp(16), dp(16), dp(16), dp(16));
         Theme.flat(retryButton);
         retryButton.setVisibility(View.GONE);
         retryButton.setOnClickListener(v -> loadCandidates());
