@@ -1,6 +1,7 @@
 package go.oclone;
 
 import android.content.Context;
+import android.os.SystemClock;
 
 import java.io.File;
 import java.io.BufferedReader;
@@ -23,7 +24,20 @@ final class LogStore {
     private static final String FILE_NAME = "activity.log";
     private static final long MAX_BYTES = 512 * 1024;
 
+    /** Penulisan log selalu di thread latar: log() tidak pernah
+     * memblokir thread utama (file IO + synchronized di UI thread
+     * ikut dicurigai pada ANR Pengaturan v0.3.3). */
+    private static final java.util.concurrent.ExecutorService WRITER =
+            java.util.concurrent.Executors.newSingleThreadExecutor();
+
     private LogStore() {
+    }
+
+    /** Catatan waktu tahap (ms) untuk bukti angka saat uji. */
+    static void logTiming(Context context, String label, long startElapsedMs) {
+        if (!isEnabled(context)) return;
+        log(context, "WAKTU " + label + ": "
+                + (SystemClock.elapsedRealtime() - startElapsedMs) + " ms");
     }
 
     static boolean isEnabled(Context context) {
@@ -38,8 +52,13 @@ final class LogStore {
         return new File(context.getFilesDir(), FILE_NAME);
     }
 
-    static synchronized void log(Context context, String event) {
+    static void log(Context context, String event) {
         if (!isEnabled(context)) return;
+        final Context app = context.getApplicationContext();
+        WRITER.execute(() -> write(app, event));
+    }
+
+    private static synchronized void write(Context context, String event) {
         try {
             File file = file(context);
             if (file.exists() && file.length() > MAX_BYTES) {

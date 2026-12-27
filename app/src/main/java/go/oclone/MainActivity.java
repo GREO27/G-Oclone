@@ -323,6 +323,12 @@ public class MainActivity extends Activity {
         return users.get(0).id;
     }
 
+    /** Icon dari cache daftar, untuk layar loading clone tanpa muat ulang. */
+    static Drawable cachedIcon(String packageName) {
+        CloneItem item = ITEM_CACHE.get(packageName);
+        return item != null ? item.icon : null;
+    }
+
     private CloneItem itemFor(PackageManager pm, ApplicationInfo info,
                               boolean googleService) {
         CloneItem cached = ITEM_CACHE.get(info.packageName);

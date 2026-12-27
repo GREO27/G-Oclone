@@ -62,12 +62,11 @@ public class CloneLoadingActivity extends Activity {
         int userId = getIntent().getIntExtra(EXTRA_USER_ID, 0);
         if (label == null || label.isEmpty()) label = packageName;
 
-        buildUi(label);
+        buildUi(label, packageName);
         if (packageName == null || packageName.isEmpty()) {
             showError("Paket clone tidak diketahui.");
             return;
         }
-        loadIcon(packageName, label);
         launch(packageName, label, userId);
     }
 
@@ -77,7 +76,7 @@ public class CloneLoadingActivity extends Activity {
         super.onDestroy();
     }
 
-    private void buildUi(String label) {
+    private void buildUi(String label, String packageName) {
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setGravity(Gravity.CENTER);
@@ -87,12 +86,11 @@ public class CloneLoadingActivity extends Activity {
         ImageView icon = new ImageView(this);
         icon.setId(android.R.id.icon);
         icon.setContentDescription(label);
-        // Placeholder icon aplikasi sendiri sampai icon clone termuat.
-        try {
-            icon.setImageDrawable(getPackageManager()
-                    .getApplicationIcon(getPackageName()));
-        } catch (Throwable ignored) {
-        }
+        // Icon dari cache daftar clone: sudah termuat, tanpa panggilan
+        // PackageManager dan tanpa menunggu thread latar.
+        Drawable cached = packageName != null
+                ? MainActivity.cachedIcon(packageName) : null;
+        if (cached != null) icon.setImageDrawable(cached);
         root.addView(icon, new LinearLayout.LayoutParams(dp(96), dp(96)));
 
         TextView name = new TextView(this);
@@ -143,24 +141,6 @@ public class CloneLoadingActivity extends Activity {
                 ViewGroup.LayoutParams.MATCH_PARENT));
     }
 
-    /** Icon clone dimuat di latar belakang agar layar tampil cepat. */
-    private void loadIcon(String packageName, String label) {
-        executor.execute(() -> {
-            Drawable icon = null;
-            try {
-                icon = getPackageManager().getApplicationIcon(packageName);
-            } catch (Throwable ignored) {
-            }
-            if (icon == null) return;
-            final Drawable loaded = icon;
-            main.post(() -> {
-                if (isFinishing() || isDestroyed()) return;
-                ImageView view = findViewById(android.R.id.icon);
-                if (view != null) view.setImageDrawable(loaded);
-            });
-        });
-    }
-
     private void launch(String packageName, String label, int userId) {
         if (!launching.compareAndSet(false, true)) return;
         LogStore.log(this, "Clone dibuka: " + packageName);
@@ -171,12 +151,17 @@ public class CloneLoadingActivity extends Activity {
             // ditemukan, dan service engine bisa belum siap sesudah
             // proses host baru hidup. Coba ulang terbatas di latar
             // belakang, catat tiap percobaan.
+            final long launchStart = android.os.SystemClock.elapsedRealtime();
             for (int attempt = 1; attempt <= 3 && !ok; attempt++) {
+                final long attemptStart = android.os.SystemClock.elapsedRealtime();
                 try {
                     BlackBoxCore core = BlackBoxCore.get();
                     if (!core.isServicesAvailable()) {
+                        // Sekali saja, tanpa menunggu 2 detik: percobaan
+                        // pertama langsung launch. Penantian lama v0.3.3
+                        // (wait 2000 ms + retry 700 ms) membuat masuk
+                        // clone terasa sangat lama.
                         core.areServicesAvailable();
-                        core.waitForServicesAvailable(2000);
                     }
                     ok = core.launchApk(packageName, userId);
                     error = ok ? null
@@ -185,18 +170,21 @@ public class CloneLoadingActivity extends Activity {
                     ok = false;
                     error = describe(e);
                 }
+                LogStore.logTiming(this, "Buka clone percobaan " + attempt
+                        + " " + packageName, attemptStart);
                 LogStore.log(this, "Percobaan buka clone " + packageName
                         + " ke-" + attempt + ": " + (ok ? "berhasil" : "gagal"
                         + (error != null ? " (" + error + ")" : "")));
                 if (!ok && attempt < 3) {
                     try {
-                        Thread.sleep(700);
+                        Thread.sleep(300);
                     } catch (InterruptedException ie) {
                         Thread.currentThread().interrupt();
                         break;
                     }
                 }
             }
+            LogStore.logTiming(this, "Buka clone total " + packageName, launchStart);
             final boolean launched = ok;
             final String launchError = error;
             main.post(() -> {

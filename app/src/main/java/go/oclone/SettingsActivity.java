@@ -72,18 +72,15 @@ public class SettingsActivity extends Activity {
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
-        try {
-            BlackBoxCore.get().onBeforeMainActivityOnCreate(this);
-        } catch (Throwable ignored) {
-        }
+        final long start = android.os.SystemClock.elapsedRealtime();
         super.onCreate(savedInstanceState);
         theme = Theme.current(this);
         theme.applyTo(this);
         buildUi();
-        try {
-            BlackBoxCore.get().onAfterMainActivityOnCreate(this);
-        } catch (Throwable ignored) {
-        }
+        LogStore.logTiming(this, "Pengaturan onCreate+buildUi", start);
+        // Bukti angka frame pertama tampil.
+        getWindow().getDecorView().post(() ->
+                LogStore.logTiming(this, "Pengaturan frame pertama", start));
         // Pekerjaan berat (status layanan Google, baca file log)
         // dimulai sesudah layar tampil, semuanya di latar belakang.
         // Membuka Pengaturan tidak boleh menunggu pekerjaan itu.
@@ -220,7 +217,12 @@ public class SettingsActivity extends Activity {
         gmsButtonParams.topMargin = dp(8);
         gmsRow.addView(gmsButton, gmsButtonParams);
         gmsButton.setEnabled(false);
-        gmsProgress = Theme.loadingIndicator(this, theme.primary);
+        gmsProgress = new ProgressBar(this);
+        gmsProgress.setIndeterminate(true);
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.LOLLIPOP) {
+            gmsProgress.setIndeterminateTintList(
+                    ColorStateList.valueOf(theme.primary));
+        }
         gmsProgress.setVisibility(View.VISIBLE);
         LinearLayout.LayoutParams progressParams =
                 new LinearLayout.LayoutParams(dp(32), dp(32));
@@ -340,6 +342,7 @@ public class SettingsActivity extends Activity {
             gmsProgress.setVisibility(View.VISIBLE);
             gmsButton.setEnabled(false);
         }
+        final long gmsStart = android.os.SystemClock.elapsedRealtime();
         executor.execute(() -> {
             String status;
             boolean installed = false;
@@ -352,6 +355,7 @@ public class SettingsActivity extends Activity {
                 status = "Status tidak bisa dicek: " + e.getClass().getSimpleName()
                         + (e.getMessage() != null ? ": " + e.getMessage() : "");
             }
+            LogStore.logTiming(this, "Pengaturan status layanan Google", gmsStart);
             final String text = status;
             final boolean done = installed;
             main.post(() -> {
@@ -477,10 +481,12 @@ public class SettingsActivity extends Activity {
         logPreview.setVisibility(enabled ? View.VISIBLE : View.GONE);
         if (enabled) logPreview.setText("Memuat catatan log…");
         logStatus.setText("Memeriksa file log…");
+        final long logStart = android.os.SystemClock.elapsedRealtime();
         ioExecutor.execute(() -> {
             File file = LogStore.file(this);
             long size = file.exists() ? file.length() : 0;
-            String preview = enabled ? LogStore.lastLines(this, 100) : "";
+String preview = enabled ? truncateLines(LogStore.lastLines(this, 20)) : "";
+            LogStore.logTiming(this, "Pengaturan pratinjau log", logStart);
             main.post(() -> {
                 if (isFinishing() || isDestroyed()) return;
                 logStatus.setText(size > 0
@@ -505,11 +511,28 @@ public class SettingsActivity extends Activity {
         });
     }
 
+    /** Batasi panjang baris pratinjau agar pengukuran teks di thread
+     * utama ringan (100 baris panjang di ScrollView bersarang ikut
+     * dicurigai pada ANR v0.3.3). */
+    private static String truncateLines(String text) {
+        if (text == null || text.isEmpty()) return "";
+        StringBuilder sb = new StringBuilder();
+        for (String line : text.split("\n")) {
+            if (sb.length() > 0) sb.append("\n");
+            sb.append(line.length() > 120 ? line.substring(0, 120) + "…" : line);
+        }
+        return sb.toString();
+    }
+
+    private static String cachedVersion;
+
     private String appVersion() {
+        if (cachedVersion != null) return cachedVersion;
         try {
             PackageInfo info = getPackageManager()
                     .getPackageInfo(getPackageName(), 0);
-            return info.versionName != null ? info.versionName : "-";
+            cachedVersion = info.versionName != null ? info.versionName : "-";
+            return cachedVersion;
         } catch (Throwable e) {
             return "-";
         }
