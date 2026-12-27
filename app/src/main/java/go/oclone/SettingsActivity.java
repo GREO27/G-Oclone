@@ -15,14 +15,13 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Button;
 import android.widget.LinearLayout;
+import android.widget.ProgressBar;
 import android.widget.RadioButton;
 import android.widget.RadioGroup;
 import android.widget.ScrollView;
 import android.widget.Switch;
 import android.widget.TextView;
 import android.widget.Toast;
-
-import com.google.android.material.progressindicator.CircularProgressIndicator;
 
 import java.io.File;
 import java.io.FileInputStream;
@@ -50,7 +49,7 @@ public class SettingsActivity extends Activity {
     private Theme theme;
     private TextView gmsStatus;
     private Button gmsButton;
-    private CircularProgressIndicator gmsProgress;
+    private ProgressBar gmsProgress;
     private TextView logStatus;
 
     private int dp(int value) {
@@ -178,9 +177,7 @@ public class SettingsActivity extends Activity {
                 0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
         gmsButtonParams.topMargin = dp(8);
         gmsRow.addView(gmsButton, gmsButtonParams);
-        gmsProgress = new CircularProgressIndicator(this);
-        gmsProgress.setIndeterminate(true);
-        gmsProgress.setIndicatorColor(theme.primary);
+        gmsProgress = Theme.loadingIndicator(this, theme.primary);
         gmsProgress.setVisibility(View.GONE);
         LinearLayout.LayoutParams progressParams =
                 new LinearLayout.LayoutParams(dp(32), dp(32));

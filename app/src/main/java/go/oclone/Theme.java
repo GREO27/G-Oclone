@@ -2,8 +2,14 @@ package go.oclone;
 
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.content.res.ColorStateList;
 import android.content.res.Configuration;
 import android.graphics.Color;
+import android.os.Build;
+import android.view.ContextThemeWrapper;
+import android.widget.ProgressBar;
+
+import com.google.android.material.progressindicator.CircularProgressIndicator;
 
 /**
  * Token warna Material 3 (baseline) terang/gelap.
@@ -84,6 +90,35 @@ final class Theme {
             dark = night == Configuration.UI_MODE_NIGHT_YES;
         }
         return new Theme(dark);
+    }
+
+    /**
+     * Indikator loading Material. Tema aplikasi bukan tema Material
+     * Components, dan konstruktor CircularProgressIndicator melempar
+     * IllegalArgumentException bila tema konteksnya bukan tema material
+     * (penyebab stuck di splash pada v0.2). Jadi indikator dibuat dengan
+     * konteks bertema Material Components, dan bila itu pun gagal,
+     * jatuh ke ProgressBar bawaan agar UI tidak pernah ikut mati.
+     */
+    static ProgressBar loadingIndicator(Context context, int color) {
+        try {
+            Context themed = new ContextThemeWrapper(context,
+                    com.google.android.material.R.style
+                            .Theme_MaterialComponents_DayNight_NoActionBar);
+            CircularProgressIndicator indicator =
+                    new CircularProgressIndicator(themed);
+            indicator.setIndeterminate(true);
+            indicator.setIndicatorColor(color);
+            return indicator;
+        } catch (Throwable e) {
+            ProgressBar fallback = new ProgressBar(context);
+            fallback.setIndeterminate(true);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+                fallback.setIndeterminateTintList(
+                        ColorStateList.valueOf(color));
+            }
+            return fallback;
+        }
     }
 
     int dialogTheme() {

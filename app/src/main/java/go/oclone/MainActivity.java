@@ -27,10 +27,9 @@ import android.widget.ImageButton;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ListView;
+import android.widget.ProgressBar;
 import android.widget.TextView;
 import android.widget.Toast;
-
-import com.google.android.material.progressindicator.CircularProgressIndicator;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -65,7 +64,7 @@ public class MainActivity extends Activity {
     private boolean appliedDark;
 
     private TextView statusView;
-    private CircularProgressIndicator progressView;
+    private ProgressBar progressView;
     private ListView listView;
     private Button addButton;
     private Button filesButton;
@@ -100,7 +99,21 @@ public class MainActivity extends Activity {
         theme = Theme.current(this);
         appliedThemeMode = Theme.mode(this);
         appliedDark = theme.dark;
-        buildUi();
+        try {
+            buildUi();
+        } catch (Throwable e) {
+            // UI gagal dibangun tidak boleh membuat aplikasi stuck di
+            // splash: tampilkan pesan errornya apa adanya.
+            TextView error = new TextView(this);
+            error.setText("G'Oclone gagal menampilkan layar utama: "
+                    + describe(e));
+            error.setTextSize(16);
+            error.setTextColor(theme.onSurface);
+            error.setBackgroundColor(theme.background);
+            error.setPadding(dp(20), dp(20), dp(20), dp(20));
+            setContentView(error);
+            return;
+        }
         LogStore.log(this, "G'Oclone dibuka");
         try {
             BlackBoxCore.get().onAfterMainActivityOnCreate(this);
@@ -203,9 +216,7 @@ public class MainActivity extends Activity {
         statusRow.setGravity(Gravity.CENTER_VERTICAL);
         statusRow.setPadding(0, dp(8), 0, dp(8));
 
-        progressView = new CircularProgressIndicator(this);
-        progressView.setIndeterminate(true);
-        progressView.setIndicatorColor(theme.primary);
+        progressView = Theme.loadingIndicator(this, theme.primary);
         progressView.setVisibility(View.GONE);
         statusRow.addView(progressView, new LinearLayout.LayoutParams(dp(24), dp(24)));
 
@@ -482,9 +493,7 @@ public class MainActivity extends Activity {
         icon.setContentDescription(item.label);
         content.addView(icon, new LinearLayout.LayoutParams(dp(64), dp(64)));
 
-        CircularProgressIndicator indicator = new CircularProgressIndicator(this);
-        indicator.setIndeterminate(true);
-        indicator.setIndicatorColor(theme.primary);
+        ProgressBar indicator = Theme.loadingIndicator(this, theme.primary);
         LinearLayout.LayoutParams indicatorParams =
                 new LinearLayout.LayoutParams(dp(40), dp(40));
         indicatorParams.topMargin = dp(20);
