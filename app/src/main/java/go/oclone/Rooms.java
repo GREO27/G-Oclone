@@ -17,9 +17,8 @@ import top.niunaijun.blackbox.core.system.user.BUserInfo;
  * Ruang 1 = user engine 0 (ruang clone lama, data tidak berubah).
  * Ruang 2 = user engine 1, ruang 3 = user engine 2, dan seterusnya.
  *
- * Label clone di halaman awal mengikuti pemetaan yang sama:
- * nama tanpa angka berarti ruang 1, angka 1 di belakang nama berarti
- * ruang 2, angka 2 berarti ruang 3, dan seterusnya.
+ * Clone di halaman awal tampil dengan nama asli aplikasinya;
+ * ruangnya dibedakan keterangan "Ruang N" di bawah nama.
  */
 final class Rooms {
 
@@ -32,15 +31,6 @@ final class Rooms {
 
     static int roomOf(int engineUserId) {
         return engineUserId + 1;
-    }
-
-    /** Akhiran label clone: ruang 1 tanpa angka, ruang 2 angka 1, dst. */
-    static String suffix(int room) {
-        return room <= 1 ? "" : " " + (room - 1);
-    }
-
-    static String displayLabel(String baseLabel, int room) {
-        return baseLabel + suffix(room);
     }
 
     /** Semua ruang yang sudah dibuat di engine, urut menaik. */

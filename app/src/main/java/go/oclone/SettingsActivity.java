@@ -4,7 +4,9 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.pm.PackageInfo;
 import android.content.res.ColorStateList;
+import android.graphics.Color;
 import android.graphics.Typeface;
+import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
 import android.os.Handler;
@@ -115,7 +117,8 @@ public class SettingsActivity extends Activity {
     }
 
     /**
-     * Tombol layanan Google Play: pill kecil di kanan, tingginya sama
+     * Tombol layanan Google Play: pill kecil di kiri sejajar judul,
+     * tingginya sama
      * seperti pill nama aplikasi di halaman awal (48dp), tidak full
      * layar. Teks utuh, flat biru, target sentuh 48dp.
      */
@@ -191,15 +194,6 @@ public class SettingsActivity extends Activity {
         LinearLayout gmsRow = new LinearLayout(this);
         gmsRow.setOrientation(LinearLayout.HORIZONTAL);
         gmsRow.setGravity(Gravity.CENTER_VERTICAL);
-        View gmsSpacer = new View(this);
-        gmsRow.addView(gmsSpacer, new LinearLayout.LayoutParams(
-                0, ViewGroup.LayoutParams.MATCH_PARENT, 1f));
-        gmsProgress = Theme.loadingIndicator(this, theme.primary);
-        gmsProgress.setVisibility(View.GONE);
-        LinearLayout.LayoutParams progressParams =
-                new LinearLayout.LayoutParams(dp(32), dp(32));
-        progressParams.rightMargin = dp(12);
-        gmsRow.addView(gmsProgress, progressParams);
         gmsButton = gmsButton();
         gmsButton.setEnabled(false);
         gmsButton.setOnClickListener(v -> {
@@ -212,6 +206,12 @@ public class SettingsActivity extends Activity {
         });
         gmsRow.addView(gmsButton, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, dp(48)));
+        gmsProgress = Theme.loadingIndicator(this, theme.primary);
+        gmsProgress.setVisibility(View.GONE);
+        LinearLayout.LayoutParams progressParams =
+                new LinearLayout.LayoutParams(dp(32), dp(32));
+        progressParams.leftMargin = dp(12);
+        gmsRow.addView(gmsProgress, progressParams);
         LinearLayout.LayoutParams gmsRowParams = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, dp(48));
         gmsRowParams.topMargin = dp(12);
@@ -224,7 +224,6 @@ public class SettingsActivity extends Activity {
         TextView gmsHint = body("Tekan lama tombol di atas untuk menghapus "
                 + "layanan Google Play dari ruang clone. Clone pengguna "
                 + "tidak ikut terhapus.");
-        gmsHint.setTextSize(12);
         gmsHint.setPadding(0, dp(4), 0, 0);
         addToRoot(root, gmsHint);
 
@@ -394,9 +393,9 @@ public class SettingsActivity extends Activity {
         box.addView(body("Pilih ruang yang akan dipasang layanan "
                 + "Google Play. Setiap ruang berdiri sendiri, jadi "
                 + "layanan ini dipasang per ruang.\n\n"
-                + "Nama aplikasi tanpa angka di belakangnya berada di "
-                + "ruang 1. Nama dengan angka 1 berada di ruang 2, "
-                + "angka 2 di ruang 3, dan seterusnya.\n\n"
+                + "Ruang setiap clone tertera pada keterangan di bawah "
+                + "nama aplikasinya di halaman utama, misalnya "
+                + "\"Ruang 1\" atau \"Ruang 2\".\n\n"
                 + "Ukuran data layanan Google Play sekitar 200–500 MB "
                 + "per ruang. Ukuran pastinya berbeda di setiap HP, "
                 + "tergantung versi layanan Google Play yang terpasang."));
@@ -410,21 +409,11 @@ public class SettingsActivity extends Activity {
             checks.add(check);
             box.addView(check);
         }
-        AlertDialog dialog = new AlertDialog.Builder(this, theme.dialogTheme())
-                .setTitle("Pasang di ruang mana?")
-                .setView(popupScroll(box))
-                .setPositiveButton("Pasang", (d, which) -> {
+        showMaterialDialog("Pasang di ruang mana?", box, "Pasang",
+                checks, () -> {
                     List<Integer> selected = selectedRooms(checks);
                     if (!selected.isEmpty()) installGmsRooms(selected);
-                })
-                .setNegativeButton("Batal", null)
-                .create();
-        dialog.setOnShowListener(d -> updatePositiveButton(dialog, checks));
-        for (CheckBox check : checks) {
-            check.setOnCheckedChangeListener(
-                    (button, checked) -> updatePositiveButton(dialog, checks));
-        }
-        dialog.show();
+                });
     }
 
     /** Popup pilihan ruang penghapusan (pilihan jamak). */
@@ -432,9 +421,9 @@ public class SettingsActivity extends Activity {
         LinearLayout box = popupBox();
         box.addView(body("Pilih ruang yang layanan Google Play-nya "
                 + "akan dihapus.\n\n"
-                + "Nama aplikasi tanpa angka di belakangnya berada di "
-                + "ruang 1. Nama dengan angka 1 berada di ruang 2, "
-                + "angka 2 di ruang 3, dan seterusnya.\n\n"
+                + "Ruang setiap clone tertera pada keterangan di bawah "
+                + "nama aplikasinya di halaman utama, misalnya "
+                + "\"Ruang 1\" atau \"Ruang 2\".\n\n"
                 + "Clone pengguna dan datanya tidak ikut terhapus. "
                 + "Aplikasi clone yang memerlukannya dapat menampilkan "
                 + "peringatan lagi."));
@@ -444,34 +433,109 @@ public class SettingsActivity extends Activity {
             checks.add(check);
             box.addView(check);
         }
-        AlertDialog dialog = new AlertDialog.Builder(this, theme.dialogTheme())
-                .setTitle("Hapus dari ruang mana?")
-                .setView(popupScroll(box))
-                .setPositiveButton("Hapus", (d, which) -> {
+        showMaterialDialog("Hapus dari ruang mana?", box, "Hapus",
+                checks, () -> {
                     List<Integer> selected = selectedRooms(checks);
                     if (!selected.isEmpty()) uninstallGmsRooms(selected);
-                })
-                .setNegativeButton("Batal", null)
-                .create();
-        dialog.setOnShowListener(d -> updatePositiveButton(dialog, checks));
-        for (CheckBox check : checks) {
-            check.setOnCheckedChangeListener(
-                    (button, checked) -> updatePositiveButton(dialog, checks));
-        }
-        dialog.show();
+                });
     }
 
     private LinearLayout popupBox() {
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
-        box.setPadding(dp(20), dp(8), dp(20), dp(8));
         return box;
     }
 
-    private ScrollView popupScroll(LinearLayout box) {
+    /**
+     * Dialog gaya Material 3: permukaan membulat 28dp mengikuti tema,
+     * judul 24sp, isi 14sp, tombol aksi teks di kanan bawah dengan
+     * target sentuh 48dp. Warna dari token tema yang kontrasnya
+     * lulus WCAG AA (lihat Theme).
+     */
+    private void showMaterialDialog(String title, LinearLayout content,
+                                    String positiveText,
+                                    List<CheckBox> checks,
+                                    Runnable onPositive) {
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setPadding(dp(24), dp(24), dp(24), dp(16));
+        GradientDrawable surface = new GradientDrawable();
+        surface.setColor(theme.surfaceContainer);
+        surface.setCornerRadius(dp(28));
+        root.setBackground(surface);
+
+        TextView titleView = new TextView(this);
+        titleView.setText(title);
+        titleView.setTextSize(24);
+        titleView.setTextColor(theme.onSurface);
+        root.addView(titleView);
+
         ScrollView scroll = new ScrollView(this);
-        scroll.addView(box);
-        return scroll;
+        scroll.addView(content);
+        LinearLayout.LayoutParams scrollParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT);
+        scrollParams.topMargin = dp(16);
+        root.addView(scroll, scrollParams);
+
+        LinearLayout actions = new LinearLayout(this);
+        actions.setOrientation(LinearLayout.HORIZONTAL);
+        actions.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
+        LinearLayout.LayoutParams actionsParams =
+                new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.WRAP_CONTENT);
+        actionsParams.topMargin = dp(16);
+        root.addView(actions, actionsParams);
+
+        AlertDialog dialog = new AlertDialog.Builder(this)
+                .setView(root)
+                .create();
+
+        Button cancel = dialogActionButton("Batal");
+        cancel.setOnClickListener(v -> dialog.dismiss());
+        actions.addView(cancel);
+        Button positive = dialogActionButton(positiveText);
+        positive.setOnClickListener(v -> {
+            dialog.dismiss();
+            onPositive.run();
+        });
+        actions.addView(positive);
+
+        if (checks != null) {
+            Runnable update = () -> positive.setEnabled(
+                    !selectedRooms(checks).isEmpty());
+            for (CheckBox check : checks) {
+                check.setOnCheckedChangeListener(
+                        (button, checked) -> update.run());
+            }
+            update.run();
+        }
+
+        dialog.show();
+        if (dialog.getWindow() != null) {
+            dialog.getWindow().setBackgroundDrawable(
+                    new ColorDrawable(Color.TRANSPARENT));
+            int width = Math.min(dp(420),
+                    getResources().getDisplayMetrics().widthPixels - dp(48));
+            dialog.getWindow().setLayout(width,
+                    ViewGroup.LayoutParams.WRAP_CONTENT);
+        }
+    }
+
+    private Button dialogActionButton(String text) {
+        Button button = new Button(this);
+        button.setText(text);
+        button.setTextSize(14);
+        button.setTypeface(Typeface.DEFAULT_BOLD);
+        button.setTextColor(theme.primary);
+        button.setAllCaps(false);
+        button.setMinHeight(dp(48));
+        button.setMinimumHeight(dp(48));
+        button.setPadding(dp(12), 0, dp(12), 0);
+        button.setBackgroundColor(Color.TRANSPARENT);
+        Theme.flat(button);
+        return button;
     }
 
     private CheckBox roomCheckBox(int room, String note) {
@@ -494,12 +558,6 @@ public class SettingsActivity extends Activity {
         }
         Collections.sort(selected);
         return selected;
-    }
-
-    private void updatePositiveButton(AlertDialog dialog,
-                                      List<CheckBox> checks) {
-        dialog.getButton(AlertDialog.BUTTON_POSITIVE)
-                .setEnabled(!selectedRooms(checks).isEmpty());
     }
 
     private void setGmsBusy(boolean busy, String buttonText, String status) {
@@ -557,17 +615,14 @@ public class SettingsActivity extends Activity {
     }
 
     private void confirmUninstallGms(List<Integer> rooms) {
-        new AlertDialog.Builder(this, theme.dialogTheme())
-                .setTitle("Hapus layanan Google Play?")
-                .setMessage("Paket layanan Google Play akan dihapus dari "
-                        + "ruang " + Rooms.formatRooms(rooms) + ". Clone "
-                        + "pengguna dan datanya tidak ikut terhapus. "
-                        + "Aplikasi clone yang memerlukannya dapat "
-                        + "menampilkan peringatan lagi.")
-                .setPositiveButton("Hapus",
-                        (dialog, which) -> uninstallGmsRooms(rooms))
-                .setNegativeButton("Batal", null)
-                .show();
+        LinearLayout box = popupBox();
+        box.addView(body("Paket layanan Google Play akan dihapus dari "
+                + "ruang " + Rooms.formatRooms(rooms) + ". Clone "
+                + "pengguna dan datanya tidak ikut terhapus. "
+                + "Aplikasi clone yang memerlukannya dapat "
+                + "menampilkan peringatan lagi."));
+        showMaterialDialog("Hapus layanan Google Play?", box, "Hapus",
+                null, () -> uninstallGmsRooms(rooms));
     }
 
     private void uninstallGmsRooms(List<Integer> rooms) {
