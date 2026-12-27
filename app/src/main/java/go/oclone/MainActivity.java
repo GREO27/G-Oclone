@@ -14,10 +14,12 @@ import android.os.Handler;
 import android.os.Looper;
 import android.util.TypedValue;
 import android.view.Gravity;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.ArrayAdapter;
 import android.widget.Button;
+import android.widget.FrameLayout;
 import android.widget.ImageButton;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
@@ -263,13 +265,6 @@ public class MainActivity extends Activity {
         statusRow.setGravity(Gravity.CENTER_VERTICAL);
         statusRow.setPadding(0, dp(8), 0, dp(12));
 
-        progressView = Theme.loadingIndicator(this, theme.primary);
-        progressView.setVisibility(View.GONE);
-        LinearLayout.LayoutParams progressParams =
-                new LinearLayout.LayoutParams(dp(24), dp(24));
-        progressParams.rightMargin = dp(8);
-        statusRow.addView(progressView, progressParams);
-
         statusView = new TextView(this);
         statusView.setTextSize(14);
         statusView.setTextColor(theme.onSurfaceVariant);
@@ -280,11 +275,28 @@ public class MainActivity extends Activity {
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT));
 
+        // Daftar + animasi loading kecil (24dp, seperti halaman
+        // pemilih aplikasi) di tengah halaman.
+        FrameLayout listBox = new FrameLayout(this);
         listView = new ListView(this);
         listView.setDivider(null);
         listView.setDividerHeight(dp(8));
-        root.addView(listView, new LinearLayout.LayoutParams(
+        listBox.addView(listView, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT));
+        progressView = new ProgressBar(this);
+        progressView.setIndeterminate(true);
+        progressView.setIndeterminateTintList(
+                android.content.res.ColorStateList.valueOf(theme.primary));
+        progressView.setContentDescription("Memuat daftar clone");
+        progressView.setVisibility(View.GONE);
+        FrameLayout.LayoutParams progressParams =
+                new FrameLayout.LayoutParams(dp(24), dp(24));
+        progressParams.gravity = Gravity.CENTER;
+        listBox.addView(progressView, progressParams);
+        root.addView(listBox, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+        setupPullToRefresh();
 
         addButton = new Button(this);
         addButton.setText("Tambah clone");
@@ -307,6 +319,56 @@ public class MainActivity extends Activity {
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT));
         setLoading(true, "Menyiapkan ruang clone…");
+    }
+
+    /**
+     * Tarik ke bawah di posisi teratas daftar untuk memuat ulang
+     * daftar clone. Indikator loading kecil di tengah halaman tampil
+     * selama pemuatan dan berhenti sesudah daftar selesai dimuat
+     * (diatur setLoading dari refreshClones).
+     */
+    private void setupPullToRefresh() {
+        final float[] startY = {-1f};
+        final boolean[] armed = {false};
+        listView.setOnTouchListener((view, event) -> {
+            switch (event.getActionMasked()) {
+                case MotionEvent.ACTION_DOWN:
+                    startY[0] = listAtTop() ? event.getY() : -1f;
+                    armed[0] = false;
+                    break;
+                case MotionEvent.ACTION_MOVE:
+                    if (startY[0] >= 0 && listAtTop()
+                            && event.getY() - startY[0] > dp(72)) {
+                        if (!armed[0]) {
+                            armed[0] = true;
+                            progressView.setVisibility(View.VISIBLE);
+                            statusView.setText("Lepaskan untuk memuat ulang…");
+                        }
+                    }
+                    break;
+                case MotionEvent.ACTION_UP:
+                case MotionEvent.ACTION_CANCEL:
+                    if (armed[0]
+                            && event.getActionMasked() == MotionEvent.ACTION_UP) {
+                        refreshClones();
+                    } else if (armed[0]) {
+                        progressView.setVisibility(View.GONE);
+                    }
+                    startY[0] = -1f;
+                    armed[0] = false;
+                    break;
+                default:
+                    break;
+            }
+            // Sentuhan tetap diteruskan: ketuk dan gulir daftar normal.
+            return false;
+        });
+    }
+
+    private boolean listAtTop() {
+        if (listView.getFirstVisiblePosition() != 0) return false;
+        View first = listView.getChildAt(0);
+        return first == null || first.getTop() >= listView.getPaddingTop();
     }
 
     private void updateFilesButton() {
@@ -389,7 +451,23 @@ public class MainActivity extends Activity {
                     // tampil di kelompok bawah, dipisah garis tipis.
                     List<CloneItem> result = new ArrayList<>(userClones);
                     if (!googleClones.isEmpty()) {
-                        result.add(new CloneItem("Layanan Google Play",
+                        // Judul kelompok menyebut ruang yang benar-benar
+                        // terpasang, urut menaik: [ 1, 2, 3 ].
+                        java.util.TreeSet<Integer> gmsRooms =
+                                new java.util.TreeSet<>();
+                        for (CloneItem item : googleClones) {
+                            gmsRooms.add(item.room);
+                        }
+                        StringBuilder header =
+                                new StringBuilder("Layanan Google Play [ ");
+                        boolean firstRoom = true;
+                        for (int room : gmsRooms) {
+                            if (!firstRoom) header.append(", ");
+                            header.append(room);
+                            firstRoom = false;
+                        }
+                        header.append(" ]");
+                        result.add(new CloneItem(header.toString(),
                                 "", null, 1, true, true));
                         result.addAll(googleClones);
                     }
