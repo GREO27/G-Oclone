@@ -36,14 +36,15 @@ import java.util.concurrent.Executors;
 
 import top.niunaijun.blackbox.BlackBoxCore;
 import top.niunaijun.blackbox.core.GmsCore;
-import top.niunaijun.blackbox.core.system.user.BUserInfo;
 import top.niunaijun.blackbox.entity.pm.InstallResult;
 
 /**
  * UI G'Oclone: daftar clone, tambah clone dari aplikasi terpasang,
  * buka clone (ketuk), hapus clone (tekan lama / tombol Hapus),
  * pengaturan lewat ikon titik tiga.
- * Satu ruang virtual (user pertama, biasanya 0); satu clone per aplikasi.
+ * Aplikasi yang sama bisa di-clone lebih dari satu: clone berikutnya
+ * masuk ruang berikutnya dan tampil dengan angka di belakang namanya
+ * (tanpa angka = ruang 1, angka 1 = ruang 2, dan seterusnya).
  */
 public class MainActivity extends Activity {
 
@@ -65,30 +66,37 @@ public class MainActivity extends Activity {
     private Button addButton;
     private Button filesButton;
 
-    private int userId = 0;
     private final List<CloneItem> clones = new ArrayList<>();
     /** Cegah ketukan ganda mengantre launch kedua di executor. */
     private final java.util.concurrent.atomic.AtomicBoolean launching =
             new java.util.concurrent.atomic.AtomicBoolean(false);
 
     private static class CloneItem {
+        /** Nama dasar aplikasi, tanpa angka ruang. */
+        final String baseLabel;
+        /** Nama tampil: baseLabel + angka ruang (ruang 1 tanpa angka). */
         final String label;
         final String packageName;
         final Drawable icon;
+        /** Ruang clone tempat item ini berada (1, 2, 3, ...). */
+        final int room;
         /** Paket layanan Google dari installGms: kelompok bawah. */
         final boolean googleService;
         /** Baris judul kelompok + garis pemisah. */
         final boolean header;
 
         CloneItem(String label, String packageName, Drawable icon) {
-            this(label, packageName, icon, false, false);
+            this(label, packageName, icon, 1, false, false);
         }
 
-        CloneItem(String label, String packageName, Drawable icon,
-                  boolean googleService, boolean header) {
-            this.label = label;
+        CloneItem(String baseLabel, String packageName, Drawable icon,
+                  int room, boolean googleService, boolean header) {
+            this.baseLabel = baseLabel;
+            this.label = header ? baseLabel
+                    : Rooms.displayLabel(baseLabel, room);
             this.packageName = packageName;
             this.icon = icon;
+            this.room = room;
             this.googleService = googleService;
             this.header = header;
         }
@@ -321,15 +329,6 @@ public class MainActivity extends Activity {
         }
     }
 
-    private int ensureUser() {
-        List<BUserInfo> users = BlackBoxCore.get().getUsers();
-        if (users == null || users.isEmpty()) {
-            BlackBoxCore.get().createUser(0);
-            return 0;
-        }
-        return users.get(0).id;
-    }
-
     /** Icon dari cache daftar, untuk layar loading clone tanpa muat ulang. */
     static Drawable cachedIcon(String packageName) {
         CloneItem item = ITEM_CACHE.get(packageName);
@@ -337,16 +336,22 @@ public class MainActivity extends Activity {
     }
 
     private CloneItem itemFor(PackageManager pm, ApplicationInfo info,
-                              boolean googleService) {
+                              int room, boolean googleService) {
         CloneItem cached = ITEM_CACHE.get(info.packageName);
-        if (cached != null && cached.googleService == googleService) return cached;
-        CharSequence label = info.loadLabel(pm);
-        CloneItem item = new CloneItem(
-                label != null ? label.toString() : info.packageName,
-                info.packageName,
-                info.loadIcon(pm), googleService, false);
-        ITEM_CACHE.put(info.packageName, item);
-        return item;
+        String baseLabel;
+        Drawable icon;
+        if (cached != null) {
+            baseLabel = cached.baseLabel;
+            icon = cached.icon;
+        } else {
+            CharSequence label = info.loadLabel(pm);
+            baseLabel = label != null ? label.toString() : info.packageName;
+            icon = info.loadIcon(pm);
+            ITEM_CACHE.put(info.packageName, new CloneItem(
+                    baseLabel, info.packageName, icon, 1, googleService, false));
+        }
+        return new CloneItem(baseLabel, info.packageName, icon,
+                room, googleService, false);
     }
 
     private void refreshClones() {
@@ -355,31 +360,37 @@ public class MainActivity extends Activity {
         try {
             executor.execute(() -> {
                 try {
-                    userId = ensureUser();
-                    List<ApplicationInfo> installed =
-                            BlackBoxCore.get().getInstalledApplications(0, userId);
+                    // Semua ruang dipindai: clone aplikasi yang sama di
+                    // ruang berbeda tampil sebagai kartu sendiri dengan
+                    // angka di belakang namanya.
                     List<CloneItem> userClones = new ArrayList<>();
                     List<CloneItem> googleClones = new ArrayList<>();
                     PackageManager pm = getPackageManager();
-                    if (installed != null) {
-                        for (ApplicationInfo info : installed) {
+                    for (int room : Rooms.existingRooms()) {
+                        for (ApplicationInfo info : Rooms.installedInRoom(room)) {
                             if (info.packageName.equals(getPackageName())) continue;
                             boolean google =
                                     GmsCore.isGoogleAppOrService(info.packageName);
                             (google ? googleClones : userClones)
-                                    .add(itemFor(pm, info, google));
+                                    .add(itemFor(pm, info, room, google));
                         }
                     }
-                    Collections.sort(userClones,
-                            (a, b) -> a.label.compareToIgnoreCase(b.label));
-                    Collections.sort(googleClones,
-                            (a, b) -> a.label.compareToIgnoreCase(b.label));
+                    Collections.sort(userClones, (a, b) -> {
+                        int byLabel = a.baseLabel.compareToIgnoreCase(b.baseLabel);
+                        return byLabel != 0 ? byLabel
+                                : Integer.compare(a.room, b.room);
+                    });
+                    Collections.sort(googleClones, (a, b) -> {
+                        int byRoom = Integer.compare(a.room, b.room);
+                        return byRoom != 0 ? byRoom
+                                : a.baseLabel.compareToIgnoreCase(b.baseLabel);
+                    });
                     // Clone pengguna di atas; paket layanan Google tetap
                     // tampil di kelompok bawah, dipisah garis tipis.
                     List<CloneItem> result = new ArrayList<>(userClones);
                     if (!googleClones.isEmpty()) {
                         result.add(new CloneItem("Layanan Google Play",
-                                "", null, true, true));
+                                "", null, 1, true, true));
                         result.addAll(googleClones);
                     }
                     final int userCount = userClones.size();
@@ -390,7 +401,7 @@ public class MainActivity extends Activity {
                         listView.setAdapter(new CloneAdapter(clones, true));
                         setLoading(false, userCount == 0
                                 ? "Belum ada clone. Ketuk Tambah clone untuk mulai."
-                                : userCount + " clone di ruang ini.");
+                                : userCount + " clone.");
                     });
                 } catch (Throwable e) {
                     main.post(() -> setLoading(false,
@@ -426,13 +437,12 @@ public class MainActivity extends Activity {
         String packageName = data.getStringExtra(PickerActivity.EXTRA_PACKAGE);
         String label = data.getStringExtra(PickerActivity.EXTRA_LABEL);
         if (packageName == null) return;
-        if (isCloned(packageName)) {
-            toast((label != null ? label : packageName)
-                    + " sudah ada clone-nya di ruang ini.");
-            return;
-        }
+        // Aplikasi yang sama boleh di-clone lagi: clone berikutnya
+        // masuk ruang terkecil yang belum berisi aplikasi itu.
+        int room = nextRoomFor(packageName);
         installClone(new CloneItem(
-                label != null ? label : packageName, packageName, null));
+                label != null ? label : packageName, packageName, null,
+                room, false, false));
     }
 
     private boolean isCloned(String packageName) {
@@ -443,12 +453,26 @@ public class MainActivity extends Activity {
         return false;
     }
 
+    /** Ruang terkecil yang belum berisi clone aplikasi ini. */
+    private int nextRoomFor(String packageName) {
+        java.util.Set<Integer> occupied = new java.util.HashSet<>();
+        for (CloneItem item : clones) {
+            if (!item.header && item.packageName.equals(packageName)) {
+                occupied.add(item.room);
+            }
+        }
+        int room = 1;
+        while (occupied.contains(room)) room++;
+        return room;
+    }
+
     private void installClone(CloneItem item) {
         setLoading(true, "Meng-clone " + item.label + "…");
         executor.execute(() -> {
             try {
-                InstallResult result =
-                        BlackBoxCore.get().installPackageAsUser(item.packageName, userId);
+                Rooms.ensureRoom(item.room);
+                InstallResult result = BlackBoxCore.get().installPackageAsUser(
+                        item.packageName, Rooms.engineUserId(item.room));
                 main.post(() -> {
                     if (isFinishing() || isDestroyed()) return;
                     if (result != null && result.success) {
@@ -478,7 +502,8 @@ public class MainActivity extends Activity {
         Intent intent = new Intent(this, CloneLoadingActivity.class);
         intent.putExtra(CloneLoadingActivity.EXTRA_PACKAGE, item.packageName);
         intent.putExtra(CloneLoadingActivity.EXTRA_LABEL, item.label);
-        intent.putExtra(CloneLoadingActivity.EXTRA_USER_ID, userId);
+        intent.putExtra(CloneLoadingActivity.EXTRA_USER_ID,
+                Rooms.engineUserId(item.room));
         try {
             startActivity(intent);
         } catch (Throwable e) {
@@ -493,7 +518,9 @@ public class MainActivity extends Activity {
     private void confirmDelete(CloneItem item) {
         new AlertDialog.Builder(this, theme.dialogTheme())
                 .setTitle("Hapus clone " + item.label + "?")
-                .setMessage("Data clone ini akan hilang. Aplikasi aslinya tidak tersentuh.")
+                .setMessage("Data clone ini di ruang " + item.room
+                        + " akan hilang. Clone lain dan aplikasi aslinya "
+                        + "tidak tersentuh.")
                 .setPositiveButton("Hapus", (dialog, which) -> deleteClone(item))
                 .setNegativeButton("Batal", null)
                 .show();
@@ -503,7 +530,8 @@ public class MainActivity extends Activity {
         setLoading(true, "Menghapus clone " + item.label + "…");
         executor.execute(() -> {
             try {
-                BlackBoxCore.get().uninstallPackageAsUser(item.packageName, userId);
+                BlackBoxCore.get().uninstallPackageAsUser(
+                        item.packageName, Rooms.engineUserId(item.room));
                 main.post(() -> {
                     if (isFinishing() || isDestroyed()) return;
                     toast("Clone " + item.label + " dihapus.");
@@ -618,7 +646,7 @@ public class MainActivity extends Activity {
             holder.icon.setContentDescription(item.label);
             boolean already = !cloneList && isCloned(item.packageName);
             holder.label.setText(already ? item.label + " (sudah ada clone)" : item.label);
-            holder.pkg.setText(item.packageName);
+            holder.pkg.setText(item.packageName + " · Ruang " + item.room);
             holder.delete.setVisibility(
                     cloneList && !item.googleService ? View.VISIBLE : View.GONE);
             holder.delete.setContentDescription("Hapus clone " + item.label);

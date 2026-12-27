@@ -19,8 +19,11 @@ import java.util.Locale;
  * waktu tidak dicatat.
  *
  * Toggle dinyalakan: file log dibuat dan catatan crash ditulis ke
- * file itu. Toggle dimatikan: log beserta file-nya dihapus. File
- * hanya di penyimpanan internal aplikasi, tidak dikirim ke mana pun.
+ * file itu. Toggle dimatikan: log beserta file-nya dihapus.
+ *
+ * File disimpan di Android/data/go.oclone/files/crash.log
+ * (getExternalFilesDir) agar mudah diakses pengguna, bukan di path
+ * internal /data/user/. Tidak dikirim ke mana pun.
  */
 final class LogStore {
 
@@ -51,19 +54,40 @@ final class LogStore {
         if (enabled) {
             try {
                 File file = file(context);
+                File parent = file.getParentFile();
+                if (parent != null && !parent.exists()) {
+                    //noinspection ResultOfMethodCallIgnored
+                    parent.mkdirs();
+                }
+                // Pindahkan log lama dari path internal bila ada, lalu
+                // bersihkan path internalnya.
+                File internal = internalFile(context);
+                if (internal.exists() && !file.exists()) {
+                    //noinspection ResultOfMethodCallIgnored
+                    internal.renameTo(file);
+                }
                 if (!file.exists()) {
                     //noinspection ResultOfMethodCallIgnored
                     file.createNewFile();
                 }
             } catch (IOException ignored) {
             }
+            deleteFile(internalFile(context));
             deleteFile(new File(context.getFilesDir(), OLD_FILE_NAME));
         } else {
             delete(context);
         }
     }
 
+    /** Android/data/go.oclone/files/crash.log */
     static File file(Context context) {
+        File dir = context.getExternalFilesDir(null);
+        if (dir == null) dir = context.getFilesDir();
+        return new File(dir, FILE_NAME);
+    }
+
+    /** Lokasi lama di path internal, hanya untuk dibersihkan. */
+    private static File internalFile(Context context) {
         return new File(context.getFilesDir(), FILE_NAME);
     }
 
@@ -109,6 +133,11 @@ final class LogStore {
     private static synchronized void writeNow(Context context, String event) {
         try {
             File file = file(context);
+            File parent = file.getParentFile();
+            if (parent != null && !parent.exists()) {
+                //noinspection ResultOfMethodCallIgnored
+                parent.mkdirs();
+            }
             if (file.exists() && file.length() > MAX_BYTES) {
                 // Jaga ukuran: mulai ulang file bila sudah terlalu besar.
                 //noinspection ResultOfMethodCallIgnored
@@ -157,6 +186,8 @@ final class LogStore {
 
     static boolean delete(Context context) {
         boolean ok = deleteFile(file(context));
+        // Bersihkan juga file lama di path internal bila masih ada.
+        deleteFile(internalFile(context));
         deleteFile(new File(context.getFilesDir(), OLD_FILE_NAME));
         return ok;
     }

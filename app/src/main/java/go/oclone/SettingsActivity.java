@@ -2,7 +2,6 @@ package go.oclone;
 
 import android.app.Activity;
 import android.app.AlertDialog;
-import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageInfo;
 import android.content.res.ColorStateList;
 import android.graphics.Typeface;
@@ -17,6 +16,7 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Button;
+import android.widget.CheckBox;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.RadioButton;
@@ -28,13 +28,12 @@ import android.widget.Toast;
 
 import java.io.File;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 import top.niunaijun.blackbox.BlackBoxCore;
-import top.niunaijun.blackbox.core.GmsCore;
-import top.niunaijun.blackbox.core.system.user.BUserInfo;
 import top.niunaijun.blackbox.entity.pm.InstallResult;
 
 /**
@@ -54,7 +53,10 @@ public class SettingsActivity extends Activity {
     private ProgressBar gmsProgress;
     private TextView logStatus;
     private TextView logPreview;
-    private boolean gmsInstalled;
+    /** Ruang berisi clone pengguna / layanan Google Play, urut menaik. */
+    private List<Integer> relevantRooms = new ArrayList<>(Collections.singletonList(1));
+    /** Ruang yang sudah terpasang layanan Google Play, urut menaik. */
+    private List<Integer> gmsRooms = new ArrayList<>();
     private boolean gmsBusy;
 
     private int dp(int value) {
@@ -106,26 +108,26 @@ public class SettingsActivity extends Activity {
     }
 
     /**
-     * Tombol layanan Google Play dibuat ulang: tinggi dan padding
-     * longgar agar teks tidak terpotong di bawah, tetap flat biru,
-     * target sentuh jauh di atas 48dp.
+     * Tombol layanan Google Play: pill kecil di kanan, tingginya sama
+     * seperti pill nama aplikasi di halaman awal (48dp), tidak full
+     * layar. Teks utuh, flat biru, target sentuh 48dp.
      */
     private Button gmsButton() {
         Button button = new Button(this);
-        button.setText("Pasang layanan Google Play");
+        button.setText("Pasang layanan");
         button.setTextSize(15);
         button.setTextColor(theme.onPrimaryContainer);
-        button.setMinHeight(dp(72));
-        button.setMinimumHeight(dp(72));
+        button.setMinHeight(dp(48));
+        button.setMinimumHeight(dp(48));
         button.setGravity(Gravity.CENTER);
-        button.setPadding(dp(20), dp(18), dp(20), dp(18));
+        button.setPadding(dp(20), 0, dp(20), 0);
         button.setIncludeFontPadding(true);
-        button.setLineSpacing(0, 1.2f);
+        button.setSingleLine(true);
         button.setAllCaps(false);
         Theme.flat(button);
         GradientDrawable bg = new GradientDrawable();
         bg.setColor(theme.primaryContainer);
-        bg.setCornerRadius(dp(28));
+        bg.setCornerRadius(dp(24));
         button.setBackground(bg);
         return button;
     }
@@ -176,57 +178,54 @@ public class SettingsActivity extends Activity {
         root.addView(body("Memasang layanan Google Play ke ruang clone. "
                 + "Diperlukan aplikasi clone yang memeriksanya, misalnya WhatsApp. "
                 + "Login akun Google di dalam clone tidak dijamin berhasil."));
-        gmsStatus = body("Status: memeriksa…");
-        gmsStatus.setPadding(0, dp(8), 0, 0);
-        root.addView(gmsStatus);
 
         LinearLayout gmsRow = new LinearLayout(this);
         gmsRow.setOrientation(LinearLayout.HORIZONTAL);
         gmsRow.setGravity(Gravity.CENTER_VERTICAL);
-        gmsButton = gmsButton();
-        gmsButton.setEnabled(false);
-        gmsButton.setOnClickListener(v -> {
-            if (gmsBusy) return;
-            if (gmsInstalled) {
-                toast("Tekan lama untuk menghapus layanan Google Play "
-                        + "dari ruang clone.");
-            } else {
-                installGms();
-            }
-        });
-        gmsButton.setOnLongClickListener(v -> {
-            if (!gmsBusy && gmsInstalled) {
-                confirmUninstallGms();
-                return true;
-            }
-            return false;
-        });
-        LinearLayout.LayoutParams gmsButtonParams = new LinearLayout.LayoutParams(
-                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-        gmsButtonParams.topMargin = dp(8);
-        gmsRow.addView(gmsButton, gmsButtonParams);
+        View gmsSpacer = new View(this);
+        gmsRow.addView(gmsSpacer, new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         gmsProgress = Theme.loadingIndicator(this, theme.primary);
         gmsProgress.setVisibility(View.GONE);
         LinearLayout.LayoutParams progressParams =
                 new LinearLayout.LayoutParams(dp(32), dp(32));
-        progressParams.leftMargin = dp(12);
+        progressParams.rightMargin = dp(12);
         gmsRow.addView(gmsProgress, progressParams);
+        gmsButton = gmsButton();
+        gmsButton.setEnabled(false);
+        gmsButton.setOnClickListener(v -> {
+            if (!gmsBusy) onInstallClicked();
+        });
+        gmsButton.setOnLongClickListener(v -> {
+            if (gmsBusy) return false;
+            onUninstallLongPressed();
+            return true;
+        });
+        gmsRow.addView(gmsButton, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, dp(48)));
         LinearLayout.LayoutParams gmsRowParams = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT);
-        gmsRowParams.bottomMargin = dp(8);
+        gmsRowParams.topMargin = dp(12);
         root.addView(gmsRow, gmsRowParams);
+
+        // Keterangan ruang terpasang di bawah tombol, urut menaik.
+        gmsStatus = body("Status: memeriksa…");
+        gmsStatus.setPadding(0, dp(8), 0, 0);
+        root.addView(gmsStatus);
         TextView gmsHint = body("Tekan lama tombol di atas untuk menghapus "
                 + "layanan Google Play dari ruang clone. Clone pengguna "
                 + "tidak ikut terhapus.");
         gmsHint.setTextSize(12);
+        gmsHint.setPadding(0, dp(4), 0, 0);
         root.addView(gmsHint);
 
         // --- Log crash ---
         root.addView(sectionTitle("Log crash"));
         root.addView(body("Hanya mencatat proses yang mental kembali, "
-                + "crash, atau force close. Tersimpan lokal di perangkat "
-                + "ini dan tidak dikirim ke mana pun. Nonaktif secara "
+                + "crash, atau force close. Tersimpan di "
+                + "Android/data/go.oclone/files/crash.log dan tidak "
+                + "dikirim ke mana pun. Nonaktif secara "
                 + "bawaan. Mematikan opsi ini menghapus log beserta "
                 + "file-nya."));
 
@@ -293,163 +292,322 @@ public class SettingsActivity extends Activity {
         setContentView(scroll);
     }
 
-    private int cloneUserId() {
-        List<BUserInfo> users = BlackBoxCore.get().getUsers();
-        if (users == null || users.isEmpty()) {
-            BlackBoxCore.get().createUser(0);
-            return 0;
+    /** Ruang relevan yang belum terpasang layanan Google Play. */
+    private List<Integer> roomsWithoutGms() {
+        List<Integer> rooms = new ArrayList<>();
+        for (int room : relevantRooms) {
+            if (!gmsRooms.contains(room)) rooms.add(room);
         }
-        return users.get(0).id;
+        return rooms;
     }
 
-    /**
-     * Status terpasang diverifikasi dari daftar paket ruang clone,
-     * bukan hanya isInstallGms yang bisa basi sampai aplikasi
-     * dibuka ulang. Inilah yang membuat status realtime sesudah
-     * pasang/hapus tanpa keluar aplikasi.
-     */
-    private boolean gmsActuallyInstalled(int userId) {
-        try {
-            if (BlackBoxCore.get().isInstallGms(userId)) return true;
-        } catch (Throwable ignored) {
+    /** Terapkan status ruang terpasang ke UI, urut menaik. */
+    private void applyGmsState() {
+        if (gmsRooms.isEmpty()) {
+            gmsStatus.setText("Layanan belum terpasang di ruang mana pun.");
+        } else {
+            gmsStatus.setText("Layanan terpasang di ruang "
+                    + Rooms.formatRooms(gmsRooms) + ".");
         }
-        List<ApplicationInfo> installed =
-                BlackBoxCore.get().getInstalledApplications(0, userId);
-        if (installed != null) {
-            for (ApplicationInfo info : installed) {
-                if ("com.google.android.gms".equals(info.packageName)
-                        || "com.android.vending".equals(info.packageName)) {
-                    return true;
-                }
-            }
-        }
-        return false;
-    }
-
-    /** Terapkan status ke UI seketika dari hasil operasi. */
-    private void applyGmsState(boolean installed, String status) {
-        gmsInstalled = installed;
-        gmsStatus.setText(status);
         gmsButton.setEnabled(!gmsBusy);
-        gmsButton.setText(installed
-                ? "Sudah terpasang"
-                : "Pasang layanan Google Play");
+        if (roomsWithoutGms().isEmpty()) {
+            gmsButton.setText("Sudah terpasang");
+        } else if (gmsRooms.isEmpty()) {
+            gmsButton.setText("Pasang layanan");
+        } else {
+            gmsButton.setText("Pasang ke ruang lain");
+        }
     }
 
     private void refreshGmsStatus() {
         executor.execute(() -> {
-            String status;
-            boolean installed = false;
+            List<Integer> relevant = new ArrayList<>();
+            List<Integer> installed = new ArrayList<>();
+            String error = null;
             try {
-                installed = gmsActuallyInstalled(cloneUserId());
-                status = installed
-                        ? "Status: terpasang di ruang clone."
-                        : "Status: belum terpasang.";
+                for (int room : Rooms.existingRooms()) {
+                    boolean hasClone = Rooms.hasUserClone(room, getPackageName());
+                    boolean hasGms = Rooms.gmsInstalled(room);
+                    if (hasClone || hasGms) relevant.add(room);
+                    if (hasGms) installed.add(room);
+                }
+                if (relevant.isEmpty()) relevant.add(1);
             } catch (Throwable e) {
-                status = "Status tidak bisa dicek: " + e.getClass().getSimpleName()
+                error = e.getClass().getSimpleName()
                         + (e.getMessage() != null ? ": " + e.getMessage() : "");
             }
-            final String text = status;
-            final boolean done = installed;
+            final String failure = error;
             main.post(() -> {
                 if (isFinishing() || isDestroyed() || gmsBusy) return;
-                // Tetap aktif saat terpasang agar tekan lama untuk
-                // menghapus bisa diterima; ketukan biasa hanya petunjuk.
-                applyGmsState(done, text);
+                if (failure != null) {
+                    gmsStatus.setText("Status tidak bisa dicek: " + failure);
+                    gmsButton.setEnabled(true);
+                    return;
+                }
+                relevantRooms = relevant;
+                gmsRooms = installed;
+                applyGmsState();
             });
         });
     }
 
-    private void installGms() {
-        gmsBusy = true;
-        gmsButton.setEnabled(false);
-        gmsButton.setText("Memasang…");
-        gmsProgress.setVisibility(View.VISIBLE);
-        gmsStatus.setText("Memasang ke ruang clone…");
-        executor.execute(() -> {
-            String result;
-            try {
-                InstallResult install = BlackBoxCore.get().installGms(cloneUserId());
-                if (install != null && install.success) {
-                    result = "Terpasang. Buka ulang aplikasi clone yang memerlukannya.";
-                } else {
-                    String msg = install != null && install.msg != null
-                            ? install.msg : "alasan tidak diketahui";
-                    result = "Gagal memasang: " + msg;
-                }
-            } catch (Throwable e) {
-                result = "Gagal memasang: " + e.getClass().getSimpleName()
-                        + (e.getMessage() != null ? ": " + e.getMessage() : "");
+    private void onInstallClicked() {
+        List<Integer> targets = roomsWithoutGms();
+        if (targets.isEmpty()) {
+            toast("Layanan Google Play sudah terpasang di semua ruang. "
+                    + "Tekan lama untuk menghapus.");
+            return;
+        }
+        if (relevantRooms.size() <= 1) {
+            installGmsRooms(targets);
+        } else {
+            showInstallPopup();
+        }
+    }
+
+    private void onUninstallLongPressed() {
+        if (gmsRooms.isEmpty()) {
+            toast("Layanan Google Play belum terpasang di ruang mana pun.");
+            return;
+        }
+        if (gmsRooms.size() == 1) {
+            confirmUninstallGms(gmsRooms);
+        } else {
+            showUninstallPopup();
+        }
+    }
+
+    /**
+     * Popup pilihan ruang pemasangan (pilihan jamak). Ruang yang
+     * sudah terpasang ditandai dan tidak bisa dipilih ulang.
+     */
+    private void showInstallPopup() {
+        LinearLayout box = popupBox();
+        box.addView(body("Pilih ruang yang akan dipasang layanan "
+                + "Google Play. Setiap ruang berdiri sendiri, jadi "
+                + "layanan ini dipasang per ruang.
+
+"
+                + "Nama aplikasi tanpa angka di belakangnya berada di "
+                + "ruang 1. Nama dengan angka 1 berada di ruang 2, "
+                + "angka 2 di ruang 3, dan seterusnya.
+
+"
+                + "Ukuran data layanan Google Play sekitar 200–500 MB "
+                + "per ruang. Ukuran pastinya berbeda di setiap HP, "
+                + "tergantung versi layanan Google Play yang terpasang."));
+        List<CheckBox> checks = new ArrayList<>();
+        for (int room : relevantRooms) {
+            boolean installed = gmsRooms.contains(room);
+            CheckBox check = roomCheckBox(room,
+                    installed ? " (sudah terpasang)" : "");
+            check.setChecked(installed);
+            check.setEnabled(!installed);
+            checks.add(check);
+            box.addView(check);
+        }
+        AlertDialog dialog = new AlertDialog.Builder(this, theme.dialogTheme())
+                .setTitle("Pasang di ruang mana?")
+                .setView(popupScroll(box))
+                .setPositiveButton("Pasang", (d, which) -> {
+                    List<Integer> selected = selectedRooms(checks);
+                    if (!selected.isEmpty()) installGmsRooms(selected);
+                })
+                .setNegativeButton("Batal", null)
+                .create();
+        dialog.setOnShowListener(d -> updatePositiveButton(dialog, checks));
+        for (CheckBox check : checks) {
+            check.setOnCheckedChangeListener(
+                    (button, checked) -> updatePositiveButton(dialog, checks));
+        }
+        dialog.show();
+    }
+
+    /** Popup pilihan ruang penghapusan (pilihan jamak). */
+    private void showUninstallPopup() {
+        LinearLayout box = popupBox();
+        box.addView(body("Pilih ruang yang layanan Google Play-nya "
+                + "akan dihapus.
+
+"
+                + "Nama aplikasi tanpa angka di belakangnya berada di "
+                + "ruang 1. Nama dengan angka 1 berada di ruang 2, "
+                + "angka 2 di ruang 3, dan seterusnya.
+
+"
+                + "Clone pengguna dan datanya tidak ikut terhapus. "
+                + "Aplikasi clone yang memerlukannya dapat menampilkan "
+                + "peringatan lagi."));
+        List<CheckBox> checks = new ArrayList<>();
+        for (int room : gmsRooms) {
+            CheckBox check = roomCheckBox(room, "");
+            checks.add(check);
+            box.addView(check);
+        }
+        AlertDialog dialog = new AlertDialog.Builder(this, theme.dialogTheme())
+                .setTitle("Hapus dari ruang mana?")
+                .setView(popupScroll(box))
+                .setPositiveButton("Hapus", (d, which) -> {
+                    List<Integer> selected = selectedRooms(checks);
+                    if (!selected.isEmpty()) uninstallGmsRooms(selected);
+                })
+                .setNegativeButton("Batal", null)
+                .create();
+        dialog.setOnShowListener(d -> updatePositiveButton(dialog, checks));
+        for (CheckBox check : checks) {
+            check.setOnCheckedChangeListener(
+                    (button, checked) -> updatePositiveButton(dialog, checks));
+        }
+        dialog.show();
+    }
+
+    private LinearLayout popupBox() {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(20), dp(8), dp(20), dp(8));
+        return box;
+    }
+
+    private ScrollView popupScroll(LinearLayout box) {
+        ScrollView scroll = new ScrollView(this);
+        scroll.addView(box);
+        return scroll;
+    }
+
+    private CheckBox roomCheckBox(int room, String note) {
+        CheckBox check = new CheckBox(this);
+        check.setText("Ruang " + room + note);
+        check.setTextSize(16);
+        check.setTextColor(theme.onSurface);
+        check.setMinHeight(dp(48));
+        check.setButtonTintList(ColorStateList.valueOf(theme.primary));
+        check.setTag(room);
+        return check;
+    }
+
+    private List<Integer> selectedRooms(List<CheckBox> checks) {
+        List<Integer> selected = new ArrayList<>();
+        for (CheckBox check : checks) {
+            if (check.isEnabled() && check.isChecked()) {
+                selected.add((Integer) check.getTag());
             }
-            final String text = result;
-            final boolean success = text.startsWith("Terpasang");
+        }
+        Collections.sort(selected);
+        return selected;
+    }
+
+    private void updatePositiveButton(AlertDialog dialog,
+                                      List<CheckBox> checks) {
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE)
+                .setEnabled(!selectedRooms(checks).isEmpty());
+    }
+
+    private void setGmsBusy(boolean busy, String buttonText, String status) {
+        gmsBusy = busy;
+        gmsButton.setEnabled(!busy);
+        if (buttonText != null) gmsButton.setText(buttonText);
+        gmsProgress.setVisibility(busy ? View.VISIBLE : View.GONE);
+        if (status != null) gmsStatus.setText(status);
+    }
+
+    private void installGmsRooms(List<Integer> rooms) {
+        setGmsBusy(true, "Memasang…", "Memasang ke ruang "
+                + Rooms.formatRooms(rooms) + "…");
+        executor.execute(() -> {
+            List<Integer> done = new ArrayList<>();
+            List<String> failures = new ArrayList<>();
+            for (int room : rooms) {
+                main.post(() -> {
+                    if (!isFinishing() && !isDestroyed()) {
+                        gmsStatus.setText("Memasang ke ruang " + room + "…");
+                    }
+                });
+                try {
+                    Rooms.ensureRoom(room);
+                    InstallResult install = BlackBoxCore.get()
+                            .installGms(Rooms.engineUserId(room));
+                    if (install != null && install.success) {
+                        done.add(room);
+                    } else {
+                        failures.add("ruang " + room + ": "
+                                + (install != null && install.msg != null
+                                        ? install.msg : "alasan tidak diketahui"));
+                    }
+                } catch (Throwable e) {
+                    failures.add("ruang " + room + ": "
+                            + e.getClass().getSimpleName()
+                            + (e.getMessage() != null ? ": " + e.getMessage() : ""));
+                }
+            }
             main.post(() -> {
                 if (isFinishing() || isDestroyed()) return;
-                gmsBusy = false;
-                gmsProgress.setVisibility(View.GONE);
-                // Realtime: status dan tombol langsung berubah dari
-                // hasil operasi, lalu diverifikasi ulang di latar.
-                applyGmsState(success, text);
+                setGmsBusy(false, null, null);
+                if (!done.isEmpty()) {
+                    toast("Layanan Google Play terpasang di ruang "
+                            + Rooms.formatRooms(done)
+                            + ". Buka ulang aplikasi clone yang memerlukannya.");
+                }
+                if (!failures.isEmpty()) {
+                    toast("Gagal memasang di " + failures);
+                }
+                // Realtime: status ruang langsung diperbarui.
                 refreshGmsStatus();
             });
         });
     }
 
-    private void confirmUninstallGms() {
+    private void confirmUninstallGms(List<Integer> rooms) {
         new AlertDialog.Builder(this, theme.dialogTheme())
                 .setTitle("Hapus layanan Google Play?")
                 .setMessage("Paket layanan Google Play akan dihapus dari "
-                        + "ruang clone. Clone pengguna dan datanya tidak "
-                        + "ikut terhapus. Aplikasi clone yang memerlukannya "
-                        + "dapat menampilkan peringatan lagi.")
-                .setPositiveButton("Hapus", (dialog, which) -> uninstallGms())
+                        + "ruang " + Rooms.formatRooms(rooms) + ". Clone "
+                        + "pengguna dan datanya tidak ikut terhapus. "
+                        + "Aplikasi clone yang memerlukannya dapat "
+                        + "menampilkan peringatan lagi.")
+                .setPositiveButton("Hapus",
+                        (dialog, which) -> uninstallGmsRooms(rooms))
                 .setNegativeButton("Batal", null)
                 .show();
     }
 
-    private void uninstallGms() {
-        gmsBusy = true;
-        gmsButton.setEnabled(false);
-        gmsButton.setText("Menghapus…");
-        gmsProgress.setVisibility(View.VISIBLE);
-        gmsStatus.setText("Menghapus dari ruang clone…");
+    private void uninstallGmsRooms(List<Integer> rooms) {
+        setGmsBusy(true, "Menghapus…", "Menghapus dari ruang "
+                + Rooms.formatRooms(rooms) + "…");
         executor.execute(() -> {
-            String result;
-            try {
-                int userId = cloneUserId();
-                // API engine: menghapus semua paket GOOGLE_SERVICE dan
-                // GOOGLE_APP dari ruang clone, bukan clone pengguna.
-                boolean removed = BlackBoxCore.get().uninstallGms(userId);
-                List<String> remaining = new ArrayList<>();
-                List<ApplicationInfo> installed =
-                        BlackBoxCore.get().getInstalledApplications(0, userId);
-                if (installed != null) {
-                    for (ApplicationInfo info : installed) {
-                        if (GmsCore.isGoogleAppOrService(info.packageName)) {
-                            remaining.add(info.packageName);
-                        }
+            List<Integer> done = new ArrayList<>();
+            List<String> failures = new ArrayList<>();
+            for (int room : rooms) {
+                main.post(() -> {
+                    if (!isFinishing() && !isDestroyed()) {
+                        gmsStatus.setText("Menghapus dari ruang " + room + "…");
                     }
+                });
+                try {
+                    // API engine: menghapus semua paket layanan Google
+                    // dari ruang ini, bukan clone pengguna.
+                    BlackBoxCore.get().uninstallGms(Rooms.engineUserId(room));
+                    if (Rooms.gmsInstalled(room)) {
+                        failures.add("ruang " + room + " belum tuntas");
+                    } else {
+                        done.add(room);
+                    }
+                } catch (Throwable e) {
+                    failures.add("ruang " + room + ": "
+                            + e.getClass().getSimpleName()
+                            + (e.getMessage() != null ? ": " + e.getMessage() : ""));
                 }
-                if (removed && remaining.isEmpty()) {
-                    result = "Status: belum terpasang. Layanan Google Play "
-                            + "sudah dihapus dari ruang clone.";
-                } else {
-                    result = "Penghapusan belum tuntas. Paket yang masih "
-                            + "ada: " + remaining;
-                }
-            } catch (Throwable e) {
-                result = "Gagal menghapus: " + e.getClass().getSimpleName()
-                        + (e.getMessage() != null ? ": " + e.getMessage() : "");
             }
-            final String text = result;
-            final boolean gone = text.startsWith("Status: belum terpasang");
             main.post(() -> {
                 if (isFinishing() || isDestroyed()) return;
-                gmsBusy = false;
-                gmsProgress.setVisibility(View.GONE);
-                // Realtime: status dan tombol langsung berubah dari
-                // hasil operasi, lalu diverifikasi ulang di latar.
-                applyGmsState(!gone, text);
+                setGmsBusy(false, null, null);
+                if (!done.isEmpty()) {
+                    toast("Layanan Google Play dihapus dari ruang "
+                            + Rooms.formatRooms(done) + ".");
+                }
+                if (!failures.isEmpty()) {
+                    toast("Penghapusan belum tuntas: " + failures);
+                }
+                // Realtime: status ruang langsung diperbarui.
                 refreshGmsStatus();
             });
         });

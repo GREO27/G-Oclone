@@ -29,10 +29,8 @@ import android.widget.TextView;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -64,7 +62,8 @@ public class PickerActivity extends Activity {
     private Button retryButton;
     private ListView listView;
     private final List<Item> shown = new ArrayList<>();
-    private final Set<String> cloned = new HashSet<>();
+    /** Jumlah clone yang sudah ada per package (boleh lebih dari satu). */
+    private final Map<String, Integer> cloned = new HashMap<>();
     private ItemAdapter adapter;
     private List<Item> candidates = new ArrayList<>();
 
@@ -96,7 +95,10 @@ public class PickerActivity extends Activity {
         theme.applyTo(this);
         String[] clonedExtra = getIntent().getStringArrayExtra(EXTRA_CLONED);
         if (clonedExtra != null) {
-            Collections.addAll(cloned, clonedExtra);
+            for (String pkg : clonedExtra) {
+                Integer count = cloned.get(pkg);
+                cloned.put(pkg, count == null ? 1 : count + 1);
+            }
         }
         buildUi();
         try {
@@ -157,7 +159,7 @@ public class PickerActivity extends Activity {
                 ViewGroup.LayoutParams.MATCH_PARENT, dp(48)));
 
         TextView subtitle = new TextView(this);
-        subtitle.setText("Ketuk aplikasi untuk membuat clone-nya.");
+        subtitle.setText("Ketuk aplikasi untuk membuat clone-nya. Aplikasi yang sama dapat di-clone lagi ke ruang berikutnya.");
         subtitle.setTextSize(14);
         subtitle.setTextColor(theme.onSurfaceVariant);
         subtitle.setPadding(0, dp(12), 0, dp(12));
@@ -225,10 +227,8 @@ public class PickerActivity extends Activity {
 
         listView.setOnItemClickListener((parent, view, position, id) -> {
             Item item = shown.get(position);
-            if (cloned.contains(item.packageName)) {
-                statusView.setText(item.label + " sudah ada clone-nya di ruang ini.");
-                return;
-            }
+            // Aplikasi yang sudah ada clone-nya tetap boleh dipilih:
+            // clone berikutnya dibuat di ruang berikutnya.
             Intent result = new Intent();
             result.putExtra(EXTRA_PACKAGE, item.packageName);
             result.putExtra(EXTRA_LABEL, item.label);
@@ -388,10 +388,11 @@ public class PickerActivity extends Activity {
                 holder = (Holder) convertView.getTag();
             }
 
-            boolean already = cloned.contains(item.packageName);
+            Integer count = cloned.get(item.packageName);
             holder.icon.setImageDrawable(item.icon);
             holder.icon.setContentDescription(item.label);
-            holder.label.setText(already ? item.label + " (sudah ada clone)" : item.label);
+            holder.label.setText(count == null ? item.label
+                    : item.label + " (sudah ada " + count + " clone)");
             holder.pkg.setText(item.packageName);
             return convertView;
         }
