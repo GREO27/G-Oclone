@@ -177,8 +177,7 @@ final class LogStore {
             String readable = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US)
                     .format(new Date());
             try (FileWriter writer = new FileWriter(file, true)) {
-                writer.write(readable + "  " + event + "
-");
+                writer.write(readable + "  " + event + "\n");
             }
         } catch (IOException ignored) {
             // Log tidak boleh mengganggu fungsi utama.

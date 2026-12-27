@@ -229,7 +229,7 @@ public class SettingsActivity extends Activity {
         addToRoot(root, sectionTitle("Log crash"));
         addToRoot(root, body("Hanya mencatat proses yang mental kembali, "
                 + "crash, atau force close. Tersimpan di "
-                + Android/data/go.oclone/files/crash_log/ dan tidak "
+                + "Android/data/go.oclone/files/crash_log/ dan tidak "
                 + "dikirim ke mana pun. Nonaktif secara "
                 + "bawaan. Mematikan opsi ini menghapus log beserta "
                 + "file-nya."));
