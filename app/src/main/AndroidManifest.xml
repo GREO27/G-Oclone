@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <!-- Untuk mendaftar aplikasi terpasang yang bisa di-clone. -->
+    <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES"
+        tools:ignore="QueryAllPackagesPermission" />
+
+    <application
+        android:name=".CloneApp"
+        android:allowBackup="false"
+        android:icon="@drawable/ic_launcher"
+        android:label="G'Oclone"
+        android:supportsRtl="true"
+        android:usesCleartextTraffic="false"
+        tools:replace="android:usesCleartextTraffic"
+        android:theme="@style/Theme.GOclone">
+
+        <activity
+            android:name=".MainActivity"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

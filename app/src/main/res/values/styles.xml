@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Kontras terhitung: teks #111827 di #FFFFFF = 17.74:1,
+         teks sekunder #374151 = 10.31:1, putih di tombol #0B57D0 = 6.39:1. -->
+    <style name="Theme.GOclone" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">#FFFFFF</item>
+        <item name="android:textColorPrimary">#111827</item>
+        <item name="android:textColorSecondary">#374151</item>
+        <item name="android:colorAccent">#0B57D0</item>
+        <item name="android:statusBarColor">#FFFFFF</item>
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
+</resources>
