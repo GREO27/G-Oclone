@@ -8,20 +8,10 @@ Jalankan beberapa salinan independen dari aplikasi Android yang sama di dalam sa
 
 Unduh APK terbaru dari halaman [Releases](https://github.com/GREO27/G-Oclone/releases):
 
-* **`G-Oclone_*_arm64-v8a-release.apk`** — direkomendasikan untuk sebagian besar perangkat Android modern.
-* **`G-Oclone_*_universal-release.apk`** — opsi cadangan jika versi `arm64` gagal dipasang.
-* **`G-Oclone_*_armeabi-v7a-release.apk`** — khusus untuk perangkat 32-bit lama.
-
 > Google Play Protect dapat menandai mesin kloning aplikasi sebagai kategori berisiko. Jika muncul peringatan, ketuk **Detail selengkapnya → Tetap instal**.
 
 ### Pembaruan Otomatis via Obtainium
 Tambahkan URL `https://github.com/GREO27/G-Oclone` ke [Obtainium](https://github.com/ImranR98/Obtainium) untuk melacak rilis terbaru secara otomatis.
-
-## Pengaturan Awal Setelah Instalasi
-
-1. Berikan izin **Akses semua file (*All files access*)** saat diminta agar aplikasi hasil kloning dapat membaca/menulis data dan mengunduh file berukuran besar.
-2. Ketuk tombol **+** untuk mengkloning aplikasi yang terinstal atau dari file APK ke dalam *space*.
-3. Untuk aplikasi yang memerlukan layanan Google, buka **⋮ → Pengaturan → Google Play Services (GMS Manager)** dan pasang GMS ke dalam *space* tersebut.
 
 ## Perubahan Utama & Catatan Privasi
 
@@ -37,10 +27,3 @@ Dikembangkan dan dikelola oleh **GREO27**. Dibangun di atas proyek:
 * Mesin virtual **BlackBox**
 
 Dilisensikan di bawah **Apache License 2.0** — lihat file [LICENSE](LICENSE) dan [NOTICE](NOTICE) untuk rinciannya.
-
-## Proses Build
-
-Memerlukan **JDK 21**, **Android SDK 35**, dan **NDK `29.0.13846066`**.
-
-```bash
-./gradlew assembleDebug
