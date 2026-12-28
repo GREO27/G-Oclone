@@ -30,37 +30,13 @@ public class ActivityManagerCommonProxy {
 
     @ProxyMethod("startActivity")
     static void stripCloneGrant(Intent intent) {
-        boolean cloneUri = false;
-        android.net.Uri data = intent.getData();
-        if (data != null && data.getAuthority() != null
-                && data.getAuthority().startsWith(
-                        BActivityThread.getAppPackageName())) {
-            cloneUri = true;
-        }
-        android.net.Uri stream = (android.net.Uri) intent
-                .getParcelableExtra(Intent.EXTRA_STREAM);
-        if (stream != null && stream.getAuthority() != null
-                && stream.getAuthority().startsWith(
-                        BActivityThread.getAppPackageName())) {
-            cloneUri = true;
-        }
-        if (intent.getClipData() != null) {
-            for (int i = 0; i < intent.getClipData().getItemCount(); i++) {
-                android.net.Uri uri = intent.getClipData()
-                        .getItemAt(i).getUri();
-                if (uri != null && uri.getAuthority() != null
-                        && uri.getAuthority().startsWith(
-                                BActivityThread.getAppPackageName())) {
-                    cloneUri = true;
-                }
-            }
-        }
+        Object stream = intent.getParcelableExtra(Intent.EXTRA_STREAM);
+        boolean cloneUri = stream instanceof Uri
+                && ((Uri) stream).getAuthority() != null
+                && ((Uri) stream).getAuthority().startsWith(
+                        BActivityThread.getAppPackageName());
         if (cloneUri) {
-            intent.setFlags(intent.getFlags()
-                    & ~Intent.FLAG_GRANT_READ_URI_PERMISSION
-                    & ~Intent.FLAG_GRANT_WRITE_URI_PERMISSION
-                    & ~Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION
-                    & ~Intent.FLAG_GRANT_PREFIX_URI_PERMISSION);
+            intent.setFlags(intent.getFlags() & ~3);
             intent.setClipData(null);
         }
     }
