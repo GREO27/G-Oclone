@@ -1,86 +1,46 @@
-# MaxCloner
+# G'Oclone
 
-Run multiple independent copies of the same Android app on one device, without root.
+Jalankan beberapa salinan independen dari aplikasi Android yang sama di dalam satu *container* virtualisasi *userspace* yang terisolasi—tanpa *root*, tanpa iklan, tanpa pelacak, dan tanpa batas jumlah kloning.
 
-Free and unrestricted: **no ads, no subscription, no limit on the number of clones.**
+**G'Oclone** adalah *fork* lanjutan dari MaxCloner (berbasis [ALEX5402/NewBlackbox](https://github.com/ALEX5402/NewBlackbox) dan mesin virtual BlackBox), dengan fokus pada privasi yang lebih bersih, penghapusan *log collector*, serta dukungan penuh *split APK*.
 
-## Install
+## Instalasi
 
-Grab the latest APK from [Releases](../../releases).
+Unduh APK terbaru dari halaman [Releases](https://github.com/GREO27/G-Oclone/releases):
 
-- **`MaxCloner_*_arm64-v8a-release.apk`** — use this on virtually any modern phone.
-- `MaxCloner_*_universal-release.apk` — fallback if the above refuses to install.
-- `MaxCloner_*_armeabi-v7a-release.apk` — very old 32-bit devices only.
+* **`G-Oclone_*_arm64-v8a-release.apk`** — direkomendasikan untuk sebagian besar perangkat Android modern.
+* **`G-Oclone_*_universal-release.apk`** — opsi cadangan jika versi `arm64` gagal dipasang.
+* **`G-Oclone_*_armeabi-v7a-release.apk`** — khusus untuk perangkat 32-bit lama.
 
-### Automatic updates via Obtainium
+> Google Play Protect dapat menandai mesin kloning aplikasi sebagai kategori berisiko. Jika muncul peringatan, ketuk **Detail selengkapnya → Tetap instal**.
 
-Add this repository's URL in [Obtainium](https://github.com/ImranR98/Obtainium) and
-it will track new releases automatically.
+### Pembaruan Otomatis via Obtainium
+Tambahkan URL `https://github.com/GREO27/G-Oclone` ke [Obtainium](https://github.com/ImranR98/Obtainium) untuk melacak rilis terbaru secara otomatis.
 
-Android's Play Protect flags app-cloning engines as a category. You will likely have
-to tap **More details → Install anyway**.
+## Pengaturan Awal Setelah Instalasi
 
-## Setup after install
+1. Berikan izin **Akses semua file (*All files access*)** saat diminta agar aplikasi hasil kloning dapat membaca/menulis data dan mengunduh file berukuran besar.
+2. Ketuk tombol **+** untuk mengkloning aplikasi yang terinstal atau dari file APK ke dalam *space*.
+3. Untuk aplikasi yang memerlukan layanan Google, buka **⋮ → Pengaturan → Google Play Services (GMS Manager)** dan pasang GMS ke dalam *space* tersebut.
 
-1. Grant **All files access** when prompted. Cloned apps cannot write their data
-   without it, and large downloads inside clones will fail.
-2. Tap **+** to clone an app. Swipe sideways to reach another space and clone the
-   same app again for a second independent copy.
-3. For apps needing Google sign-in: **⋮ → Setting → Others → GMS Manager**, then
-   install Google services into that space.
+## Perubahan Utama & Catatan Privasi
 
-## Credits
+* **Dukungan Split APK (Android App Bundle):** Mengekstrak *native library* (`.so`) dan *resource* dari seluruh file `split_config.<abi>.apk`, bukan hanya dari *base APK*.
+* **Lebih bersih:** Seluruh pengumpul log (*log collectors*) telah dihapus; tidak mengandung SDK iklan maupun pelacak pihak ketiga.
+* **Alasan banyaknya izin teknis:** *Container* virtualisasi membutuhkan deklarasi izin yang luas di dalam manifes host karena **identitas kloning yang berbagi (*shared clone identity*)**, ***virtualization hooks***, **komponen *stub***, serta `targetSdkVersion` yang dikunci di **28 (Android 9)**—sehingga aplikasi host wajib mendeklarasikan izin yang mungkin diminta oleh aplikasi mana pun yang dikloning di dalamnya.
 
-MaxCloner is a fork of [ALEX5402/NewBlackbox](https://github.com/ALEX5402/NewBlackbox),
-a maintained continuation of the BlackBox virtual engine. All of the hard
-virtualization work belongs to those projects.
+## Kredit & Lisensi
 
-Licensed under the Apache License 2.0 — see [LICENSE](LICENSE). Modifications made by
-this fork are listed in [NOTICE](NOTICE) and explained in [MAXCLONER.md](MAXCLONER.md).
+Dikembangkan dan dikelola oleh **GREO27**. Dibangun di atas proyek:
+* **MaxCloner**
+* **[ALEX5402/NewBlackbox](https://github.com/ALEX5402/NewBlackbox)**
+* Mesin virtual **BlackBox**
 
-## What this fork changes
+Dilisensikan di bawah **Apache License 2.0** — lihat file [LICENSE](LICENSE) dan [NOTICE](NOTICE) untuk rinciannya.
 
-The upstream engine is already free and ungated — there was no paywall to remove. The
-substantive change is **split APK (Android App Bundle) support**:
+## Proses Build
 
-Modern Play Store apps ship as a base APK plus separate split APKs, and for a bundle
-app the base APK contains **no native code at all** — every `.so` lives in
-`split_config.<abi>.apk`. Upstream cloned only the base APK, so cloned bundle apps
-received zero native libraries and no split resources. This fork installs every split
-and extracts native libraries from all of them.
-
-Everything else is rebranding. Details in [MAXCLONER.md](MAXCLONER.md).
-
-## Building
-
-Requires **JDK 21** (not 17, despite what upstream docs say — the build targets Java 21),
-Android SDK 35, and NDK `29.0.13846066`.
+Memerlukan **JDK 21**, **Android SDK 35**, dan **NDK `29.0.13846066`**.
 
 ```bash
 ./gradlew assembleDebug
-```
-
-Release builds read signing credentials from `keystore.properties` (gitignored); without
-it they fall back to the debug key so a fresh clone still builds. CI builds are signed
-from repository secrets — see [.github/workflows/release.yml](.github/workflows/release.yml).
-
-## Known limitations
-
-These are properties of userspace virtualization, not bugs in this fork, and they affect
-commercial cloners equally:
-
-- Apps enforcing Play Integrity / SafetyNet — banking, payments, some messaging — detect
-  the sandbox and refuse to run. No userspace engine reliably defeats this.
-- Google sign-in inside a clone often fails even with GMS installed, because Google
-  validates the calling app's signature and device integrity.
-- Android 15 support is recent and not thoroughly tested; individual apps may crash.
-- `targetSdkVersion` is pinned to 28 so the engine can reach the hidden APIs it needs.
-  Raising it breaks the engine, and it also means this cannot be published on Google
-  Play. Sideload only.
-
-## Warning
-
-Cloned apps run inside MaxCloner's sandbox, so the host can observe what they do. Do not
-put banking, payment, or primary email accounts inside it. Services such as WhatsApp and
-Snapchat can suspend accounts used in cloned environments — test with an account you can
-afford to lose. Uninstalling MaxCloner deletes every clone and all data inside them.
