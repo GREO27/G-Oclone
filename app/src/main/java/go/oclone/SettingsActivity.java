@@ -214,6 +214,20 @@ public class SettingsActivity extends Activity {
         });
         addToRoot(root, themeGroup);
 
+        // --- Izin aplikasi ---
+        addToRoot(root, sectionTitle("Izin aplikasi"));
+        addToRoot(root, body("Atur izin yang dipakai aplikasi clone."));
+        LinearLayout permRow = new LinearLayout(this);
+        permRow.setOrientation(LinearLayout.HORIZONTAL);
+        permRow.setGravity(Gravity.CENTER_VERTICAL);
+        android.widget.Button permButton = gmsButton();
+        permButton.setText("Izin aplikasi");
+        permButton.setOnClickListener(v -> startActivity(
+                new android.content.Intent(this,
+                        PermissionsActivity.class)));
+        permRow.addView(permButton);
+        addToRoot(root, permRow);
+
         // --- Layanan Google Play ---
         addToRoot(root, sectionTitle("Layanan Google Play"));
         addToRoot(root, body("Diperlukan oleh beberapa aplikasi "

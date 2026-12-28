@@ -39,6 +39,11 @@
             android:label="Membuka clone" />
 
         <activity
+            android:name=".PermissionsActivity"
+            android:exported="false"
+            android:label="Izin aplikasi" />
+
+        <activity
             android:name=".SettingsActivity"
             android:exported="false"
             android:label="Pengaturan" />
