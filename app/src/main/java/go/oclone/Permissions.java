@@ -30,6 +30,8 @@ final class Permissions {
 
     private static final int REQUEST_NOTIFICATION = 41;
     private static final int REQUEST_CLONE = 42;
+    private static final int REQUEST_IMPORTANT = 43;
+    private static final String KEY_IMPORTANT_ASKED = "important_permissions_asked";
     private static final String KEY_NOTIFICATION_ASKED = "notification_asked";
 
     private static Runnable pendingLaunch;
@@ -57,6 +59,48 @@ final class Permissions {
                 () -> activity.requestPermissions(
                         new String[]{Manifest.permission.POST_NOTIFICATIONS},
                         REQUEST_NOTIFICATION));
+    }
+
+
+    /** Popup izin penting sekali saat pertama kali install:
+     *  media, mikrofon, kamera, lokasi. */
+    static void maybeRequestImportant(Activity activity, Theme theme) {
+        if (Theme.prefs(activity).getBoolean(KEY_IMPORTANT_ASKED, false)) return;
+        Theme.prefs(activity).edit()
+                .putBoolean(KEY_IMPORTANT_ASKED, true).apply();
+        java.util.List<String> wanted = new ArrayList<>();
+        if (Build.VERSION.SDK_INT >= 33) {
+            wanted.add(Manifest.permission.READ_MEDIA_IMAGES);
+            wanted.add(Manifest.permission.READ_MEDIA_VIDEO);
+            wanted.add(Manifest.permission.READ_MEDIA_AUDIO);
+        } else {
+            wanted.add(Manifest.permission.READ_EXTERNAL_STORAGE);
+        }
+        wanted.add(Manifest.permission.RECORD_AUDIO);
+        wanted.add(Manifest.permission.CAMERA);
+        wanted.add(Manifest.permission.ACCESS_FINE_LOCATION);
+        wanted.add(Manifest.permission.ACCESS_COARSE_LOCATION);
+        java.util.List<String> missing = new ArrayList<>();
+        for (String permission : wanted) {
+            if (activity.checkSelfPermission(permission)
+                    != PackageManager.PERMISSION_GRANTED) {
+                missing.add(permission);
+            }
+        }
+        if (missing.isEmpty()) return;
+        M3.dialog(activity, theme, "Izin penting",
+                M3.body(activity, theme,
+                        "Aplikasi clone membutuhkan izin media, "
+                                + "mikrofon, kamera, dan lokasi agar "
+                                + "berfungsi normal. Izin diberikan ke "
+                                + "G'Oclone dan berlaku untuk semua "
+                                + "aplikasi clone di dalamnya. Kamu bisa "
+                                + "mengubahnya kapan pun di Pengaturan."),
+                "Izinkan", null,
+                () -> activity.requestPermissions(
+                        missing.toArray(new String[0]),
+                        REQUEST_IMPORTANT),
+                () -> { }, "Lewati");
     }
 
     /**

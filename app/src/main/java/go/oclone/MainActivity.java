@@ -172,6 +172,7 @@ public class MainActivity extends Activity {
         // Izin kontekstual: di awal hanya notifikasi, sekali saja.
         main.postDelayed(() -> {
             if (!isFinishing() && !isDestroyed()) {
+                Permissions.maybeRequestImportant(this, theme);
                 Permissions.maybeRequestNotification(this, theme);
             }
         }, 600);
