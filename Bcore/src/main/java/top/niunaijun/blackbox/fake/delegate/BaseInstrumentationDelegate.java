@@ -437,6 +437,7 @@ public class BaseInstrumentationDelegate extends Instrumentation {
     }
 
     public ActivityResult execStartActivity(Context context, IBinder binder, IBinder binder1, Activity activity, Intent intent, int i, Bundle bundle) throws Throwable {
+        stripCloneGrant(intent);
         return invokeExecStartActivity(mBaseInstrumentation,
                 Context.class,
                 IBinder.class,
@@ -448,6 +449,7 @@ public class BaseInstrumentationDelegate extends Instrumentation {
     }
 
     public ActivityResult execStartActivity(Context context, IBinder binder, IBinder binder1, String str, Intent intent, int i, Bundle bundle) throws Throwable {
+        stripCloneGrant(intent);
         return invokeExecStartActivity(mBaseInstrumentation,
                 Context.class,
                 IBinder.class,
@@ -459,6 +461,7 @@ public class BaseInstrumentationDelegate extends Instrumentation {
     }
 
     public ActivityResult execStartActivity(Context context, IBinder binder, IBinder binder1, Fragment fragment, Intent intent, int i) throws Throwable {
+        stripCloneGrant(intent);
         return invokeExecStartActivity(mBaseInstrumentation,
                 Context.class,
                 IBinder.class,
@@ -469,6 +472,7 @@ public class BaseInstrumentationDelegate extends Instrumentation {
     }
 
     public ActivityResult execStartActivity(Context context, IBinder binder, IBinder binder1, Activity activity, Intent intent, int i) throws Throwable {
+        stripCloneGrant(intent);
         return invokeExecStartActivity(mBaseInstrumentation,
                 Context.class,
                 IBinder.class,
@@ -479,6 +483,7 @@ public class BaseInstrumentationDelegate extends Instrumentation {
     }
 
     public ActivityResult execStartActivity(Context context, IBinder binder, IBinder binder1, Fragment fragment, Intent intent, int i, Bundle bundle) throws Throwable {
+        stripCloneGrant(intent);
         return invokeExecStartActivity(mBaseInstrumentation,
                 Context.class,
                 IBinder.class,
@@ -491,6 +496,7 @@ public class BaseInstrumentationDelegate extends Instrumentation {
 
     @TargetApi(Build.VERSION_CODES.JELLY_BEAN_MR1)
     public ActivityResult execStartActivity(Context context, IBinder iBinder, IBinder iBinder2, Activity activity, Intent intent, int i, Bundle bundle, UserHandle userHandle) throws Throwable {
+        stripCloneGrant(intent);
         return invokeExecStartActivity(mBaseInstrumentation,
                 Context.class,
                 IBinder.class,
@@ -500,6 +506,28 @@ public class BaseInstrumentationDelegate extends Instrumentation {
                 Integer.TYPE,
                 Bundle.class,
                 UserHandle.class).callByCaller(mBaseInstrumentation, new Object[]{context, iBinder, iBinder2, activity, intent, i, bundle, userHandle});
+    }
+
+    private static void stripCloneGrant(Intent intent) {
+        if (intent == null) return;
+        try {
+            Object stream = intent.getParcelableExtra(Intent.EXTRA_STREAM);
+            android.net.Uri uri = stream instanceof android.net.Uri
+                    ? (android.net.Uri) stream : intent.getData();
+            String pkg = BActivityThread.getAppPackageName();
+            if (uri != null && uri.getAuthority() != null
+                    && pkg != null
+                    && uri.getAuthority().startsWith(pkg)) {
+                intent.removeFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION
+                        | Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                        | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION
+                        | Intent.FLAG_GRANT_PREFIX_URI_PERMISSION);
+                intent.setClipData(null);
+            }
+            Object target = intent.getParcelableExtra(Intent.EXTRA_INTENT);
+            if (target instanceof Intent) stripCloneGrant((Intent) target);
+        } catch (Throwable ignored) {
+        }
     }
 
     private static Reflector invokeExecStartActivity(Object obj, Class<?>... args) throws NoSuchMethodException {
