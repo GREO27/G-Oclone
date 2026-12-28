@@ -106,12 +106,33 @@ public class BNotificationManagerService extends IBNotificationManagerService.St
         if (processByPid == null)
             return;
         handleNotificationChannel(notificationChannel, userId);
+        lowerGooglePlayImportance(notificationChannel);
         mRealNotificationManager.createNotificationChannel(notificationChannel);
 
         resetNotificationChannel(notificationChannel);
         NotificationRecord notificationRecord = getNotificationRecord(processByPid.getPackageName(), userId);
         synchronized (notificationRecord.mNotificationChannels) {
             notificationRecord.mNotificationChannels.put(notificationChannel.getId(), notificationChannel);
+        }
+    }
+
+    // Peringatan layanan Google Play tidak ada: tetap tampil di
+    // panel, tanpa heads-up dan tanpa suara.
+    private void lowerGooglePlayImportance(NotificationChannel channel) {
+        try {
+            String id = channel.getId() != null
+                    ? channel.getId().toLowerCase() : "";
+            String name = channel.getName() != null
+                    ? channel.getName().toString().toLowerCase() : "";
+            if (id.contains("google") || id.contains("gms")
+                    || id.contains("play") || name.contains("google")
+                    || name.contains("play")) {
+                channel.setImportance(
+                        android.app.NotificationManager.IMPORTANCE_LOW);
+                channel.setSound(null, null);
+                channel.enableVibration(false);
+            }
+        } catch (Throwable ignored) {
         }
     }
 
@@ -146,6 +167,26 @@ public class BNotificationManagerService extends IBNotificationManagerService.St
         NotificationRecord notificationRecord = getNotificationRecord(processByPid.getPackageName(), userId);
         synchronized (notificationRecord.mNotificationChannelGroups) {
             notificationRecord.mNotificationChannelGroups.put(notificationChannelGroup.getId(), notificationChannelGroup);
+        }
+    }
+
+    // Peringatan layanan Google Play tidak ada: tetap tampil di
+    // panel, tanpa heads-up dan tanpa suara.
+    private void lowerGooglePlayImportance(NotificationChannel channel) {
+        try {
+            String id = channel.getId() != null
+                    ? channel.getId().toLowerCase() : "";
+            String name = channel.getName() != null
+                    ? channel.getName().toString().toLowerCase() : "";
+            if (id.contains("google") || id.contains("gms")
+                    || id.contains("play") || name.contains("google")
+                    || name.contains("play")) {
+                channel.setImportance(
+                        android.app.NotificationManager.IMPORTANCE_LOW);
+                channel.setSound(null, null);
+                channel.enableVibration(false);
+            }
+        } catch (Throwable ignored) {
         }
     }
 

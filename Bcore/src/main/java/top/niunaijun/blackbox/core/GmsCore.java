@@ -69,8 +69,21 @@ public class GmsCore {
 
     private static void uninstallPackages(Set<String> list, int userId) {
         BlackBoxCore blackBoxCore = BlackBoxCore.get();
+        // Hentikan proses layanan dulu agar penghapusan tuntas
+        // tanpa restart aplikasi.
+        for (String packageName : list) {
+            try {
+                blackBoxCore.stopPackage(packageName, userId);
+            } catch (Throwable ignored) {
+            }
+        }
         for (String packageName : list) {
             blackBoxCore.uninstallPackageAsUser(packageName, userId);
+        }
+        for (String packageName : list) {
+            if (blackBoxCore.isInstalled(packageName, userId)) {
+                blackBoxCore.uninstallPackageAsUser(packageName, userId);
+            }
         }
     }
 
