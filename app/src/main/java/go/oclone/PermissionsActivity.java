@@ -169,8 +169,10 @@ public class PermissionsActivity extends Activity {
 
     private boolean granted(Group group) {
         if ("Berkas".equals(group.name)) {
-            return Build.VERSION.SDK_INT < 30
-                    || Environment.isExternalStorageManager();
+            return checkSelfPermission(
+                    "android.permission.MANAGE_EXTERNAL_STORAGE")
+                    == PackageManager.PERMISSION_GRANTED
+                    && Environment.isExternalStorageManager();
         }
         for (String permission : group.permissions) {
             if (checkSelfPermission(permission)
@@ -273,9 +275,14 @@ public class PermissionsActivity extends Activity {
             if (result != PackageManager.PERMISSION_GRANTED) denied = true;
         }
         if (denied) {
+            // Popup diblokir sistem: kirim ke app detail.
             M3.snackbar(this, theme,
-                    "Izin ditolak permanen oleh sistem. "
-                            + "Popup tidak bisa dimunculkan lagi.", 24);
+                    "Popup izin diblokir sistem. "
+                            + "Aktifkan di halaman ini.", 24);
+            Intent intent = new Intent(
+                    Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    Uri.parse("package:" + getPackageName()));
+            startActivity(intent);
         }
     }
 }
