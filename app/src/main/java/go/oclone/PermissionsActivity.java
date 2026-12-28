@@ -251,5 +251,19 @@ public class PermissionsActivity extends Activity {
         super.onRequestPermissionsResult(requestCode, permissions,
                 grantResults);
         refresh();
+        // Izin yang ditolak permanen tidak memunculkan popup sistem
+        // lagi. Buka halaman izin sistem agar tetap bisa diaktifkan.
+        boolean denied = grantResults.length == 0;
+        for (int result : grantResults) {
+            if (result != PackageManager.PERMISSION_GRANTED) denied = true;
+        }
+        if (denied) {
+            M3.snackbar(this, theme,
+                    "Izin belum aktif. Aktifkan di halaman sistem.", 24);
+            Intent intent = new Intent(
+                    Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    Uri.parse("package:" + getPackageName()));
+            startActivity(intent);
+        }
     }
 }
