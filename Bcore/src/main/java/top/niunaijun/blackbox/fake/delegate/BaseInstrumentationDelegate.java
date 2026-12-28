@@ -555,10 +555,25 @@ public class BaseInstrumentationDelegate extends Instrumentation {
                     java.io.InputStream in = BlackBoxCore.getContext()
                             .getContentResolver().openInputStream(uri);
                     if (in != null) {
-                        java.io.File outFile = new java.io.File(
-                                "/storage/emulated/0/Download", name);
-                        java.io.OutputStream out =
-                                new java.io.FileOutputStream(outFile);
+                        android.content.ContentValues values =
+                                new android.content.ContentValues();
+                        values.put(android.provider.MediaStore.MediaColumns
+                                .DISPLAY_NAME, name);
+                        values.put(android.provider.MediaStore.MediaColumns
+                                .RELATIVE_PATH, "Download");
+                        android.net.Uri savedUri = BlackBoxCore.getContext()
+                                .getContentResolver().insert(
+                                        android.provider.MediaStore.Downloads
+                                                .EXTERNAL_CONTENT_URI, values);
+                        java.io.OutputStream out = savedUri == null ? null
+                                : BlackBoxCore.getContext()
+                                        .getContentResolver()
+                                        .openOutputStream(savedUri);
+                        if (out == null) {
+                            in.close();
+                            throw new java.io.IOException(
+                                    "MediaStore Download gagal");
+                        }
                         byte[] buffer = new byte[8192];
                         int read;
                         while ((read = in.read(buffer)) > 0) {
@@ -567,7 +582,7 @@ public class BaseInstrumentationDelegate extends Instrumentation {
                         in.close();
                         out.close();
                         ErrorLog.logText("share-download",
-                                "saved=" + outFile.getAbsolutePath());
+                                "saved=Download/" + name);
                         return true;
                     }
                 } catch (Throwable e) {
