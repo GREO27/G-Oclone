@@ -164,8 +164,13 @@ public class IActivityManagerProxy extends ClassInvocationStub {
                             .resolveContentProvider(
                                     (String) auth, GET_META_DATA, BActivityThread.getUserId());
                     if (providerInfo == null) {
-                        
-                        return null;
+                        // Provider sistem di luar ruang clone, mis.
+                        // com.android.externalstorage.documents dari
+                        // pemilih berkas: pakai provider aslinya.
+                        content = method.invoke(who, args);
+                        ContentProviderDelegate.update(content,
+                                (String) auth);
+                        return content;
                     }
 
                     
