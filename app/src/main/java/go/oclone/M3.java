@@ -117,18 +117,27 @@ final class M3 {
         // Tombol kembali / ketuk di luar = batal: onCancel harus
         // tetap jalan (mis. dialog izin: clone tetap dibuka,
         // bukan menggantung dan menahan activity).
+        dialog.setCancelable(true);
+        dialog.setCanceledOnTouchOutside(true);
+        final boolean[] settled = {false};
         dialog.setOnCancelListener(d -> {
+            if (settled[0]) return;
+            settled[0] = true;
             if (onCancel != null) onCancel.run();
         });
 
         Button cancel = actionButton(activity, theme, cancelText);
         cancel.setOnClickListener(v -> {
+            if (settled[0]) return;
+            settled[0] = true;
             dialog.dismiss();
             if (onCancel != null) onCancel.run();
         });
         actions.addView(cancel);
         Button positive = actionButton(activity, theme, positiveText);
         positive.setOnClickListener(v -> {
+            if (settled[0]) return;
+            settled[0] = true;
             dialog.dismiss();
             onPositive.run();
         });

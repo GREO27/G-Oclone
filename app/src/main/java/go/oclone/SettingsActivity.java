@@ -262,7 +262,7 @@ public class SettingsActivity extends Activity {
         // --- Tentang ---
         addToRoot(root, sectionTitle("Tentang"));
         TextView about = body("G'Oclone \u2022 Versi " + appVersion() + "\n\n"
-                + "Pengembang: GREO27\n"
+                + "Pengembang : GREO27\n"
                 + "Repo : https://github.com/GREO27/G-Oclone\n"
                 + "Dibangun menggunakan container engine MaxCloner "
                 + "(turunan dari NewBlackbox/BlackBox) di bawah lisensi "

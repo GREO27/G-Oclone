@@ -73,6 +73,19 @@ final class Permissions {
             launch.run();
             return;
         }
+        // Sudah pernah ditanyakan untuk paket dan set izin yang sama:
+        // jangan popup lagi tiap membuka clone. Izin yang sudah
+        // diberikan tidak masuk daftar missing; yang ditolak atau
+        // tidak bisa diberikan sistem tidak ditanyakan berulang.
+        String askedKey = "perm_asked_" + packageName;
+        String askedValue = String.join(",", missing);
+        if (askedValue.equals(
+                Theme.prefs(activity).getString(askedKey, ""))) {
+            launch.run();
+            return;
+        }
+        Theme.prefs(activity).edit()
+                .putString(askedKey, askedValue).apply();
         StringBuilder names = new StringBuilder();
         for (String permission : missing) {
             if (names.length() > 0) names.append(", ");
