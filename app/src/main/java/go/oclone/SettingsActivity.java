@@ -98,6 +98,16 @@ public class SettingsActivity extends Activity {
         return view;
     }
 
+    private View divider() {
+        View line = new View(this);
+        line.setBackgroundColor(theme.outlineVariant);
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, Math.max(1, dp(1)));
+        params.topMargin = dp(12);
+        line.setLayoutParams(params);
+        return line;
+    }
+
     private TextView body(String text) {
         TextView view = new TextView(this);
         view.setText(text);
@@ -225,8 +235,9 @@ public class SettingsActivity extends Activity {
         addToRoot(root, themeGroup);
 
         // --- Izin aplikasi ---
+        addToRoot(root, divider());
         addToRoot(root, sectionTitle("Izin aplikasi"));
-        addToRoot(root, body("Atur izin yang dipakai aplikasi clone."));
+        addToRoot(root, body("Atur izin yang dipakai aplikasi clone. Tekan untuk mengaktifkan, lalu tekan lagi izin yang sudah aktif jika ingin menonaktifkan izinnya"));
         LinearLayout permRow = new LinearLayout(this);
         permRow.setOrientation(LinearLayout.HORIZONTAL);
         permRow.setGravity(Gravity.CENTER_VERTICAL);
@@ -240,6 +251,7 @@ public class SettingsActivity extends Activity {
         addToRoot(root, permRow);
 
         // --- Layanan Google Play ---
+        addToRoot(root, divider());
         addToRoot(root, sectionTitle("Layanan Google Play"));
         addToRoot(root, body("Diperlukan oleh beberapa aplikasi "
                 + "(mis. WhatsApp) di ruang clone. Login akun Google "
@@ -281,10 +293,12 @@ public class SettingsActivity extends Activity {
         addToRoot(root, gmsHint);
 
         // --- Penyimpanan (di atas Tentang) ---
+        addToRoot(root, divider());
         addToRoot(root, sectionTitle("Penyimpanan"));
         addStorageSection(root);
 
         // --- Tentang ---
+        addToRoot(root, divider());
         addToRoot(root, sectionTitle("Tentang"));
         TextView about = body("G'Oclone \u2022 Versi " + appVersion() + "\n\n"
                 + "Pengembang : GREO27\n"

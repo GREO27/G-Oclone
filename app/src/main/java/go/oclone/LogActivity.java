@@ -89,7 +89,18 @@ public class LogActivity extends Activity {
                 ViewGroup.LayoutParams.MATCH_PARENT, dp(48)));
 
         TextView body = new TextView(this);
-        body.setText("Ehhh.... ngapain lu kesini bang? Nyasar ato gimana, disini opsi buat pengembang cuman gwehj (GREO27) yang boleh kesini mending lu balik dah_-");
+        android.text.SpannableString devText =
+                new android.text.SpannableString(
+                "Ehhhhh..............\n"
+                + "ngapain lu kesini bang? Nyasar ato sengaja ngespam tombol pengaturan?\n"
+                + "disini opsi buat pengembang cuman gwehj (GREO27) yang boleh kesini mending lu balik dah_-");
+        devText.setSpan(new android.text.style.StyleSpan(
+                android.graphics.Typeface.BOLD), 0, 20,
+                android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        devText.setSpan(new android.text.style.ForegroundColorSpan(
+                theme.primary), 0, 20,
+                android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        body.setText(devText);
         body.setTextSize(14);
         body.setLineSpacing(0, 1.3f);
         body.setTextColor(theme.onSurfaceVariant);
