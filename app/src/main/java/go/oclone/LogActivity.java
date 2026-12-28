@@ -60,7 +60,7 @@ public class LogActivity extends Activity {
         appBar.setOrientation(LinearLayout.HORIZONTAL);
         appBar.setGravity(Gravity.CENTER_VERTICAL);
         TextView title = new TextView(this);
-        title.setText("Log error");
+        title.setText("Devmode");
         title.setTextSize(20);
         title.setTypeface(Typeface.DEFAULT_BOLD);
         title.setTextColor(theme.onSurface);
@@ -92,7 +92,7 @@ public class LogActivity extends Activity {
         body.setText("Ehhh.... ngapain lu kesini bang? Nyasar ato gimana, disini opsi buat pengembang cuman gwehj (GREO27) yang boleh kesini mending lu balik dah_-");
         body.setTextSize(14);
         body.setTextColor(theme.onSurfaceVariant);
-        body.setPadding(0, dp(12), 0, dp(12));
+        body.setPadding(0, dp(12), 0, dp(8));
         root.addView(body);
 
         File flag = new File(DIR, "error_log_enabled");

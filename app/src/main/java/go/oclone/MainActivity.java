@@ -1106,7 +1106,7 @@ public class MainActivity extends Activity {
                 box.setBackgroundColor(theme.background);
                 box.setPadding(dp(4), dp(16), dp(4), dp(4));
                 View line = new View(MainActivity.this);
-                line.setBackgroundColor(theme.outline);
+                line.setBackgroundColor(theme.outlineVariant);
                 box.addView(line, new LinearLayout.LayoutParams(
                         ViewGroup.LayoutParams.MATCH_PARENT, Math.max(1, dp(1))));
                 label = new TextView(MainActivity.this);

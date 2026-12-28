@@ -46,6 +46,7 @@ final class Theme {
     final int primaryContainer;
     final int onPrimaryContainer;
     final int outline;
+    final int outlineVariant;
     final int error;
 
     private Theme(boolean dark) {
@@ -60,6 +61,7 @@ final class Theme {
             primaryContainer = Color.parseColor("#0842A0");
             onPrimaryContainer = Color.parseColor("#D3E3FD");
             outline = Color.parseColor("#8E9AAF");
+            outlineVariant = Color.parseColor("#44474E");
             error = Color.parseColor("#F2B8B5");
         } else {
             background = Color.parseColor("#FFFFFF");
@@ -71,6 +73,7 @@ final class Theme {
             primaryContainer = Color.parseColor("#D3E3FD");
             onPrimaryContainer = Color.parseColor("#041E49");
             outline = Color.parseColor("#5F6368");
+            outlineVariant = Color.parseColor("#C4C7C5");
             error = Color.parseColor("#B3261E");
         }
     }

@@ -583,6 +583,36 @@ public class BaseInstrumentationDelegate extends Instrumentation {
                         out.close();
                         ErrorLog.logText("share-download",
                                 "saved=Download/" + name);
+                        try {
+                            android.app.NotificationManager nm =
+                                    (android.app.NotificationManager)
+                                    BlackBoxCore.getContext()
+                                    .getSystemService(
+                                    android.content.Context
+                                    .NOTIFICATION_SERVICE);
+                            if (android.os.Build.VERSION.SDK_INT >= 26) {
+                                nm.createNotificationChannel(
+                                    new android.app.NotificationChannel(
+                                    "goclone_download", "Unduhan",
+                                    android.app.NotificationManager
+                                    .IMPORTANCE_LOW));
+                            }
+                            android.app.Notification.Builder builder =
+                                    android.os.Build.VERSION.SDK_INT >= 26
+                                    ? new android.app.Notification.Builder(
+                                            BlackBoxCore.getContext(),
+                                            "goclone_download")
+                                    : new android.app.Notification.Builder(
+                                            BlackBoxCore.getContext());
+                            nm.notify((int) System.currentTimeMillis(),
+                                    builder.setSmallIcon(
+                                            android.R.drawable
+                                            .stat_sys_download_done)
+                                    .setContentTitle("Unduhan selesai")
+                                    .setContentText(name)
+                                    .setAutoCancel(true).build());
+                        } catch (Throwable ignored) {
+                        }
                         return true;
                     }
                 } catch (Throwable e) {
