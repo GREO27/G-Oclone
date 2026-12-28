@@ -54,6 +54,14 @@ jobs:
           fetch Bcore/src/main/assets/junit.jar 38407cd965efa9a588a128d7aca8c867fdfc513f6686f9187abf458d13260533
           fetch Bcore/src/main/cpp/Dobby/arm64-v8a/libdobby.a b0128fe5e30b5401859c389703e0515c499e0af5db9d1e4b5e8face672d61cdc
 
+      # Icon aplikasi adalah gambar persis pilihan pemilik, dikirim
+      # sebagai base64 karena snapshot push hanya menerima UTF-8.
+      - name: Decode exact app icon
+        run: |
+          mkdir -p app/src/main/res/drawable-xxxhdpi
+          base64 -d ci/ic_goclone_exact.png.b64 > app/src/main/res/drawable-xxxhdpi/ic_goclone_exact.png
+          ls -l app/src/main/res/drawable-xxxhdpi/ic_goclone_exact.png
+
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
