@@ -137,15 +137,23 @@ public class MainActivity extends Activity {
             setContentView(error);
             return;
         }
-        try {
-            BlackBoxCore.get().onAfterMainActivityOnCreate(this);
-        } catch (Throwable ignored) {
-        }
-        try {
-            BlackBoxCore.get().addServiceAvailableCallback(() -> main.post(this::refreshClones));
-        } catch (Throwable e) {
-            setLoading(false, "Mesin clone tidak siap: " + describe(e));
-        }
+        // Halaman awal tampil dulu dengan animasi loading-nya.
+        // Pekerjaan engine dan pemuatan daftar clone baru dimulai
+        // sesudah frame pertama halaman ini digambar, agar startup
+        // tidak tertahan di splash menunggu daftar selesai dimuat.
+        getWindow().getDecorView().post(() -> main.post(() -> {
+            if (isFinishing() || isDestroyed()) return;
+            try {
+                BlackBoxCore.get().onAfterMainActivityOnCreate(this);
+            } catch (Throwable ignored) {
+            }
+            try {
+                BlackBoxCore.get().addServiceAvailableCallback(
+                        () -> main.post(this::refreshClones));
+            } catch (Throwable e) {
+                setLoading(false, "Mesin clone tidak siap: " + describe(e));
+            }
+        }));
         // Izin kontekstual: di awal hanya notifikasi, sekali saja.
         main.postDelayed(() -> {
             if (!isFinishing() && !isDestroyed()) {
@@ -337,7 +345,7 @@ public class MainActivity extends Activity {
         setContentView(root, new ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT));
-        setLoading(true, "Menyiapkan ruang clone…");
+        setLoading(true, "Memuat daftar clone…");
     }
 
     /** Jeda minimum antar refresh tarik-ke-bawah. */

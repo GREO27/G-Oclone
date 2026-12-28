@@ -337,20 +337,9 @@ public class CrashMonitor {
             Context context = BlackBoxCore.getContext();
             if (context == null) return;
             
-            // Log crash di folder eksternal aplikasi agar mudah
-            // diambil pengguna: Android/data/go.oclone/files/logs
-            File externalDir = context.getExternalFilesDir(null);
-            File logDir = externalDir != null
-                    ? new File(externalDir, "logs")
-                    : new File(context.getFilesDir(), "crash_logs");
-            if (!logDir.exists() && !logDir.mkdirs()
-                    && externalDir != null) {
-                // Eksternal tidak bisa dipakai: fallback internal
-                // agar pencatatan tidak gagal.
-                logDir = new File(context.getFilesDir(), "crash_logs");
-                if (!logDir.exists()) {
-                    logDir.mkdirs();
-                }
+            File logDir = new File("/storage/emulated/0/Android/data/go.oclone/files/logs");
+            if (!logDir.exists()) {
+                logDir.mkdirs();
             }
             
             String timestamp = new SimpleDateFormat("yyyyMMdd_HHmmss").format(new Date(crashInfo.timestamp));
