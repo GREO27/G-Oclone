@@ -20,6 +20,28 @@ public class LogActivity extends Activity {
             "/storage/emulated/0/Android/data/go.oclone/files/blackbox/logs";
     private Theme theme;
 
+    private void copyToDownload(File file) {
+        try {
+            File target = new File(
+                    "/storage/emulated/0/Download", file.getName());
+            java.io.InputStream in = new java.io.FileInputStream(file);
+            java.io.OutputStream out =
+                    new java.io.FileOutputStream(target);
+            byte[] buffer = new byte[8192];
+            int read;
+            while ((read = in.read(buffer)) > 0) {
+                out.write(buffer, 0, read);
+            }
+            in.close();
+            out.close();
+            M3.snackbar(this, theme,
+                    "Disalin ke Download/" + file.getName(), 24);
+        } catch (Exception e) {
+            M3.snackbar(this, theme,
+                    "Gagal menyalin: " + e.getMessage(), 24);
+        }
+    }
+
     private int dp(int value) {
         return Math.round(value * getResources().getDisplayMetrics().density);
     }
@@ -77,7 +99,7 @@ public class LogActivity extends Activity {
 
         File flag = new File(DIR, "error_log_enabled");
         Switch toggle = new Switch(this);
-        toggle.setText("Pencatat error");
+        toggle.setText("Pencatat error dan crash");
         toggle.setTextSize(16);
         toggle.setTextColor(theme.onSurface);
         toggle.setMinHeight(dp(48));
@@ -97,6 +119,58 @@ public class LogActivity extends Activity {
             }
         });
         root.addView(toggle);
+
+        TextView pathTitle = new TextView(this);
+        pathTitle.setText("File log");
+        pathTitle.setTextSize(16);
+        pathTitle.setTypeface(Typeface.DEFAULT_BOLD);
+        pathTitle.setTextColor(theme.onSurface);
+        pathTitle.setPadding(0, dp(20), 0, dp(8));
+        root.addView(pathTitle);
+
+        TextView path = new TextView(this);
+        path.setText(DIR);
+        path.setTextSize(12);
+        path.setTextColor(theme.onSurfaceVariant);
+        path.setPadding(0, 0, 0, dp(8));
+        root.addView(path);
+
+        android.widget.ScrollView scroll =
+                new android.widget.ScrollView(this);
+        LinearLayout fileList = new LinearLayout(this);
+        fileList.setOrientation(LinearLayout.VERTICAL);
+        scroll.addView(fileList);
+        GradientDrawable windowBg = new GradientDrawable();
+        windowBg.setColor(theme.surfaceContainer);
+        windowBg.setCornerRadius(dp(16));
+        scroll.setBackground(windowBg);
+        scroll.setPadding(dp(12), dp(8), dp(12), dp(8));
+        root.addView(scroll, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(280)));
+
+        File[] files = new File(DIR).listFiles();
+        if (files == null || files.length == 0) {
+            TextView empty = new TextView(this);
+            empty.setText("Belum ada file log.");
+            empty.setTextSize(14);
+            empty.setTextColor(theme.onSurfaceVariant);
+            empty.setPadding(0, dp(8), 0, dp(8));
+            fileList.addView(empty);
+        } else {
+            java.util.Arrays.sort(files, (a, b) -> Long.compare(
+                    b.lastModified(), a.lastModified()));
+            for (File file : files) {
+                if (!file.isFile()) continue;
+                TextView item = new TextView(this);
+                item.setText(file.getName());
+                item.setTextSize(14);
+                item.setTextColor(theme.onSurface);
+                item.setMinHeight(dp(48));
+                item.setGravity(Gravity.CENTER_VERTICAL);
+                item.setOnClickListener(v -> copyToDownload(file));
+                fileList.addView(item);
+            }
+        }
         setContentView(root);
     }
 }
