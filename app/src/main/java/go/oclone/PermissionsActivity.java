@@ -64,7 +64,7 @@ public class PermissionsActivity extends Activity {
                     Manifest.permission.READ_EXTERNAL_STORAGE,
                     Manifest.permission.WRITE_EXTERNAL_STORAGE));
         }
-        groups.add(new Group("Berkas",
+        groups.add(new Group("Izinkan mengelola seluruh file",
                 "android.permission.MANAGE_EXTERNAL_STORAGE"));
         groups.add(new Group("Kamera", Manifest.permission.CAMERA));
         groups.add(new Group("Mikrofon", Manifest.permission.RECORD_AUDIO));
@@ -168,11 +168,10 @@ public class PermissionsActivity extends Activity {
     }
 
     private boolean granted(Group group) {
-        if ("Berkas".equals(group.name)) {
-            return checkSelfPermission(
-                    "android.permission.MANAGE_EXTERNAL_STORAGE")
-                    == PackageManager.PERMISSION_GRANTED
-                    && Environment.isExternalStorageManager();
+        if ("Izinkan mengelola seluruh file".equals(group.name)) {
+            // Izin ini bukan izin runtime biasa: statusnya
+            // dibaca dari pengelola penyimpanan sistem.
+            return Environment.isExternalStorageManager();
         }
         for (String permission : group.permissions) {
             if (checkSelfPermission(permission)
@@ -216,7 +215,7 @@ public class PermissionsActivity extends Activity {
     }
 
     private void toggle(Group group, boolean on) {
-        if ("Berkas".equals(group.name)) {
+        if ("Izinkan mengelola seluruh file".equals(group.name)) {
             // Akses semua berkas diatur di halaman sistem.
             Intent intent = new Intent(
                     Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
