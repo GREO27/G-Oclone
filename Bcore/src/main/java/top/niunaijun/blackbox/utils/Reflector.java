@@ -69,6 +69,8 @@ public class Reflector {
         try {
             return (R) mConstructor.newInstance(initargs);
         } catch (InvocationTargetException e) {
+            ErrorLog.log("reflector:" + mMethod.getName(),
+                    e.getTargetException());
             throw new Exception("Oops!", e.getTargetException());
         } catch (Throwable e) {
             throw new Exception("Oops!", e);
@@ -195,6 +197,8 @@ public class Reflector {
         try {
             return (R) mMethod.invoke(caller, args);
         } catch (InvocationTargetException e) {
+            ErrorLog.log("reflector:" + mMethod.getName(),
+                    e.getTargetException());
             throw new Exception("Oops!", e.getTargetException());
         } catch (Throwable e) {
             throw new Exception("Oops!", e);

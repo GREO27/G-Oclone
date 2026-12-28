@@ -89,9 +89,7 @@ public class LogActivity extends Activity {
                 ViewGroup.LayoutParams.MATCH_PARENT, dp(48)));
 
         TextView body = new TextView(this);
-        body.setText("Mencatat error provider, pemilih berkas, dan "
-                + "berbagi file ke folder log yang sama dengan log "
-                + "crash bawaan. Tanpa isi file dan tanpa upload.");
+        body.setText("Ehhh.... ngapain lu kesini bang? Nyasar ato gimana, disini opsi buat pengembang cuman gwehj (GREO27) yang boleh kesini mending lu balik dah_-");
         body.setTextSize(14);
         body.setTextColor(theme.onSurfaceVariant);
         body.setPadding(0, dp(16), 0, dp(12));
@@ -113,7 +111,16 @@ public class LogActivity extends Activity {
                     writer.close();
                 } else {
                     flag.delete();
-                    new File(DIR, "error.log").delete();
+                    File[] logs = new File(DIR).listFiles();
+                    if (logs != null) {
+                        for (File log : logs) {
+                            String name = log.getName().toLowerCase();
+                            if (name.endsWith(".log")
+                                    || name.endsWith(".txt")) {
+                                log.delete();
+                            }
+                        }
+                    }
                 }
             } catch (Exception ignored) {
             }
@@ -161,6 +168,9 @@ public class LogActivity extends Activity {
                     b.lastModified(), a.lastModified()));
             for (File file : files) {
                 if (!file.isFile()) continue;
+                String lower = file.getName().toLowerCase();
+                if (!lower.endsWith(".log")
+                        && !lower.endsWith(".txt")) continue;
                 TextView item = new TextView(this);
                 item.setText(file.getName());
                 item.setTextSize(14);

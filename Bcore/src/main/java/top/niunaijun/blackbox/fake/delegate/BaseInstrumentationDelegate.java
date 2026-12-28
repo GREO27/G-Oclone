@@ -24,6 +24,7 @@ import top.niunaijun.blackbox.BlackBoxCore;
 import top.niunaijun.blackbox.app.BActivityThread;
 import top.niunaijun.blackbox.app.configuration.AppLifecycleCallback;
 import top.niunaijun.blackbox.utils.Reflector;
+import top.niunaijun.blackbox.utils.ErrorLog;
 
 public class BaseInstrumentationDelegate extends Instrumentation {
 
@@ -437,7 +438,7 @@ public class BaseInstrumentationDelegate extends Instrumentation {
     }
 
     public ActivityResult execStartActivity(Context context, IBinder binder, IBinder binder1, Activity activity, Intent intent, int i, Bundle bundle) throws Throwable {
-        stripCloneGrant(intent);
+        if (stripCloneGrant(intent)) return null;
         return invokeExecStartActivity(mBaseInstrumentation,
                 Context.class,
                 IBinder.class,
@@ -449,7 +450,7 @@ public class BaseInstrumentationDelegate extends Instrumentation {
     }
 
     public ActivityResult execStartActivity(Context context, IBinder binder, IBinder binder1, String str, Intent intent, int i, Bundle bundle) throws Throwable {
-        stripCloneGrant(intent);
+        if (stripCloneGrant(intent)) return null;
         return invokeExecStartActivity(mBaseInstrumentation,
                 Context.class,
                 IBinder.class,
@@ -461,7 +462,7 @@ public class BaseInstrumentationDelegate extends Instrumentation {
     }
 
     public ActivityResult execStartActivity(Context context, IBinder binder, IBinder binder1, Fragment fragment, Intent intent, int i) throws Throwable {
-        stripCloneGrant(intent);
+        if (stripCloneGrant(intent)) return null;
         return invokeExecStartActivity(mBaseInstrumentation,
                 Context.class,
                 IBinder.class,
@@ -472,7 +473,7 @@ public class BaseInstrumentationDelegate extends Instrumentation {
     }
 
     public ActivityResult execStartActivity(Context context, IBinder binder, IBinder binder1, Activity activity, Intent intent, int i) throws Throwable {
-        stripCloneGrant(intent);
+        if (stripCloneGrant(intent)) return null;
         return invokeExecStartActivity(mBaseInstrumentation,
                 Context.class,
                 IBinder.class,
@@ -483,7 +484,7 @@ public class BaseInstrumentationDelegate extends Instrumentation {
     }
 
     public ActivityResult execStartActivity(Context context, IBinder binder, IBinder binder1, Fragment fragment, Intent intent, int i, Bundle bundle) throws Throwable {
-        stripCloneGrant(intent);
+        if (stripCloneGrant(intent)) return null;
         return invokeExecStartActivity(mBaseInstrumentation,
                 Context.class,
                 IBinder.class,
@@ -496,7 +497,7 @@ public class BaseInstrumentationDelegate extends Instrumentation {
 
     @TargetApi(Build.VERSION_CODES.JELLY_BEAN_MR1)
     public ActivityResult execStartActivity(Context context, IBinder iBinder, IBinder iBinder2, Activity activity, Intent intent, int i, Bundle bundle, UserHandle userHandle) throws Throwable {
-        stripCloneGrant(intent);
+        if (stripCloneGrant(intent)) return null;
         return invokeExecStartActivity(mBaseInstrumentation,
                 Context.class,
                 IBinder.class,
@@ -508,8 +509,22 @@ public class BaseInstrumentationDelegate extends Instrumentation {
                 UserHandle.class).callByCaller(mBaseInstrumentation, new Object[]{context, iBinder, iBinder2, activity, intent, i, bundle, userHandle});
     }
 
-    private static void stripCloneGrant(Intent intent) {
-        if (intent == null) return;
+    private static boolean stripCloneGrant(Intent intent) {
+        if (intent == null) return false;
+        try {
+            Object stream = intent.getParcelableExtra(Intent.EXTRA_STREAM);
+            Object target = intent.getParcelableExtra(Intent.EXTRA_INTENT);
+            ErrorLog.logText("share-intent",
+                    "action=" + intent.getAction()
+                    + " type=" + intent.getType()
+                    + " flags=" + intent.getFlags()
+                    + " data=" + intent.getData()
+                    + " stream=" + stream
+                    + " clip=" + (intent.getClipData() == null ? 0
+                            : intent.getClipData().getItemCount())
+                    + " target=" + target);
+        } catch (Throwable ignored) {
+        }
         try {
             Object stream = intent.getParcelableExtra(Intent.EXTRA_STREAM);
             android.net.Uri uri = stream instanceof android.net.Uri
@@ -525,9 +540,43 @@ public class BaseInstrumentationDelegate extends Instrumentation {
                 intent.setClipData(null);
             }
             Object target = intent.getParcelableExtra(Intent.EXTRA_INTENT);
-            if (target instanceof Intent) stripCloneGrant((Intent) target);
+            if (target instanceof Intent) {
+                if (stripCloneGrant((Intent) target)) return true;
+            }
+            // Share file clone jadi unduhan ke folder Download.
+            String action = intent.getAction();
+            if ((Intent.ACTION_SEND.equals(action)
+                    || Intent.ACTION_SEND_MULTIPLE.equals(action))
+                    && uri != null) {
+                try {
+                    String name = uri.getLastPathSegment();
+                    if (name == null || name.isEmpty()) name = "file";
+                    name = name.substring(name.lastIndexOf('/') + 1);
+                    java.io.InputStream in = BlackBoxCore.getContext()
+                            .getContentResolver().openInputStream(uri);
+                    if (in != null) {
+                        java.io.File outFile = new java.io.File(
+                                "/storage/emulated/0/Download", name);
+                        java.io.OutputStream out =
+                                new java.io.FileOutputStream(outFile);
+                        byte[] buffer = new byte[8192];
+                        int read;
+                        while ((read = in.read(buffer)) > 0) {
+                            out.write(buffer, 0, read);
+                        }
+                        in.close();
+                        out.close();
+                        ErrorLog.logText("share-download",
+                                "saved=" + outFile.getAbsolutePath());
+                        return true;
+                    }
+                } catch (Throwable e) {
+                    ErrorLog.log("share-download", e);
+                }
+            }
         } catch (Throwable ignored) {
         }
+        return false;
     }
 
     private static Reflector invokeExecStartActivity(Object obj, Class<?>... args) throws NoSuchMethodException {
