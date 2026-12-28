@@ -69,7 +69,7 @@ public class ContentProviderStub extends ClassInvocationStub implements BContent
                         // membuat openFile pemilih berkas kosong.
                         if (strArg.equals(
                                 BActivityThread.getAppPackageName())) {
-                            args[i] = BlackBoxCore.getHostPkg();
+                            args[i] = strArg;
                         }
                     }
                 }
