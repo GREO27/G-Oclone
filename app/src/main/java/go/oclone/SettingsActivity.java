@@ -226,7 +226,7 @@ public class SettingsActivity extends Activity {
                 new android.content.Intent(this,
                         PermissionsActivity.class)));
         permRow.addView(permButton);
-        permRow.setPadding(0, dp(12), 0, 0);
+        permRow.setPadding(0, dp(12), 0, dp(12));
         addToRoot(root, permRow);
 
         // --- Layanan Google Play ---
