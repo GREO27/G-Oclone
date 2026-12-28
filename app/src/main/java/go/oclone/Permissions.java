@@ -4,7 +4,12 @@ import android.Manifest;
 import android.app.Activity;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
+import android.graphics.Typeface;
 import android.os.Build;
+import android.text.SpannableStringBuilder;
+import android.text.Spanned;
+import android.text.style.StyleSpan;
+import android.widget.TextView;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -76,17 +81,22 @@ final class Permissions {
             names.append(displayName(permission));
         }
         pendingLaunch = launch;
-        M3.dialog(activity, theme, "Izin untuk " + label,
-                M3.body(activity, theme,
-                        "Clone ini membutuhkan izin :\n"
-                                + names + ".\n"
-                                + "Jika izin diberikan ke G'Oclone ini "
-                                + "berlaku untuk semua aplikasi clone di "
-                                + "dalamnya, jadi jika ada aplikasi lain "
-                                + "yang membutuh izin yang sama maka kamu "
-                                + "tidak perlu mengaktifkan nya lagi.\n"
-                                + "lewati bila tidak mau memberikan izin, "
-                                + "aplikasi clone tetap bisa dibuka."),
+        SpannableStringBuilder message = new SpannableStringBuilder(
+                "Aplikasi Clone ini membutuhkan izin :\n\n");
+        int boldStart = message.length();
+        message.append(names).append(".");
+        message.setSpan(new StyleSpan(Typeface.BOLD), boldStart,
+                message.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        message.append("\n\nJika izin diberikan ke G'Oclone ini "
+                + "berlaku untuk semua aplikasi clone di "
+                + "dalamnya, jadi jika ada aplikasi lain "
+                + "yang membutuh izin yang sama maka kamu "
+                + "tidak perlu mengaktifkan nya lagi.\n"
+                + "Lewati bila tidak mau memberikan izin, "
+                + "aplikasi clone tetap bisa dibuka.");
+        TextView messageView = M3.body(activity, theme, "");
+        messageView.setText(message);
+        M3.dialog(activity, theme, "Izin untuk " + label, messageView,
                 "Izinkan", null,
                 () -> activity.requestPermissions(
                         missing.toArray(new String[0]), REQUEST_CLONE),

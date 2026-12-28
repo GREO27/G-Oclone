@@ -222,13 +222,12 @@ public class SettingsActivity extends Activity {
 
         // --- Tentang ---
         addToRoot(root, sectionTitle("Tentang"));
-        TextView about = body("G'Oclone \u2022 Versi " + appVersion() + "\n"
+        TextView about = body("G'Oclone \u2022 Versi " + appVersion() + "\n\n"
                 + "Pengembang: GREO27\n"
+                + "Repo : https://github.com/GREO27/G-Oclone\n"
                 + "Dibangun menggunakan container engine MaxCloner "
                 + "(turunan dari NewBlackbox/BlackBox) di bawah lisensi "
-                + "Apache-2.0. Desain antarmuka dan modifikasi "
-                + "dikembangkan oleh GREO27.\n"
-                + "GitHub: https://github.com/GREO27/G-Oclone");
+                + "Apache-2.0.");
         about.setAutoLinkMask(Linkify.WEB_URLS);
         about.setMovementMethod(LinkMovementMethod.getInstance());
         about.setLinkTextColor(theme.primary);
