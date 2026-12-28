@@ -40,7 +40,7 @@ public class PermissionsActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         theme = Theme.current(this);
-        Theme.applyTo(this, theme);
+        Theme.applyTo(this);
         buildGroups();
         buildUi();
     }
