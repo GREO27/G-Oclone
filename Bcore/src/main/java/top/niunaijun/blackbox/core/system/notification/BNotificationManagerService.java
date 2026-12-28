@@ -170,26 +170,6 @@ public class BNotificationManagerService extends IBNotificationManagerService.St
         }
     }
 
-    // Peringatan layanan Google Play tidak ada: tetap tampil di
-    // panel, tanpa heads-up dan tanpa suara.
-    private void lowerGooglePlayImportance(NotificationChannel channel) {
-        try {
-            String id = channel.getId() != null
-                    ? channel.getId().toLowerCase() : "";
-            String name = channel.getName() != null
-                    ? channel.getName().toString().toLowerCase() : "";
-            if (id.contains("google") || id.contains("gms")
-                    || id.contains("play") || name.contains("google")
-                    || name.contains("play")) {
-                channel.setImportance(
-                        android.app.NotificationManager.IMPORTANCE_LOW);
-                channel.setSound(null, null);
-                channel.enableVibration(false);
-            }
-        } catch (Throwable ignored) {
-        }
-    }
-
     @Override
     @TargetApi(Build.VERSION_CODES.O)
     public void deleteNotificationChannelGroup(String groupId, int userId) {
