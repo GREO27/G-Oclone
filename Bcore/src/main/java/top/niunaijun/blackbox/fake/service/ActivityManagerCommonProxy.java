@@ -29,6 +29,42 @@ public class ActivityManagerCommonProxy {
     public static final String TAG = "CommonStub";
 
     @ProxyMethod("startActivity")
+    static void stripCloneGrant(Intent intent) {
+        boolean cloneUri = false;
+        android.net.Uri data = intent.getData();
+        if (data != null && data.getAuthority() != null
+                && data.getAuthority().startsWith(
+                        BActivityThread.getAppPackageName())) {
+            cloneUri = true;
+        }
+        android.net.Uri stream = intent.getParcelableExtra(
+                Intent.EXTRA_STREAM);
+        if (stream != null && stream.getAuthority() != null
+                && stream.getAuthority().startsWith(
+                        BActivityThread.getAppPackageName())) {
+            cloneUri = true;
+        }
+        if (intent.getClipData() != null) {
+            for (int i = 0; i < intent.getClipData().getItemCount(); i++) {
+                android.net.Uri uri = intent.getClipData()
+                        .getItemAt(i).getUri();
+                if (uri != null && uri.getAuthority() != null
+                        && uri.getAuthority().startsWith(
+                                BActivityThread.getAppPackageName())) {
+                    cloneUri = true;
+                }
+            }
+        }
+        if (cloneUri) {
+            intent.setFlags(intent.getFlags()
+                    & ~Intent.FLAG_GRANT_READ_URI_PERMISSION
+                    & ~Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                    & ~Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION
+                    & ~Intent.FLAG_GRANT_PREFIX_URI_PERMISSION);
+            intent.setClipData(null);
+        }
+    }
+
     public static class StartActivity extends MethodHook {
         @Override
         protected Object hook(Object who, Method method, Object[] args) throws Throwable {
@@ -72,16 +108,10 @@ public class ActivityManagerCommonProxy {
             // di sistem, flag grant membuat startActivity crash
             // SecurityException. Lepas flag grant-nya.
             try {
-                android.net.Uri stream = intent.getParcelableExtra(
-                        Intent.EXTRA_STREAM);
-                if (stream != null && stream.getAuthority() != null
-                        && stream.getAuthority().startsWith(
-                                BActivityThread.getAppPackageName())) {
-                    intent.setFlags(intent.getFlags()
-                            & ~Intent.FLAG_GRANT_READ_URI_PERMISSION
-                            & ~Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
-                    intent.setClipData(null);
-                }
+                stripCloneGrant(intent);
+                Intent target = intent.getParcelableExtra(
+                        Intent.EXTRA_INTENT);
+                if (target != null) stripCloneGrant(target);
             } catch (Throwable ignored) {
             }
             String dataString = intent.getDataString();
