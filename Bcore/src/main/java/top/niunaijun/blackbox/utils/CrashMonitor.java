@@ -337,7 +337,7 @@ public class CrashMonitor {
             Context context = BlackBoxCore.getContext();
             if (context == null) return;
             
-            File logDir = new File("/storage/emulated/0/Android/data/go.oclone/files/logs");
+            File logDir = new File("/storage/emulated/0/Android/data/go.oclone/files/blackbox/logs");
             if (!logDir.exists()) {
                 logDir.mkdirs();
             }
