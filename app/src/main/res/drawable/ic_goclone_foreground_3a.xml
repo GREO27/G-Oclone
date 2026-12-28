@@ -10,31 +10,31 @@
     <!-- Kotak clone belakang: lebih gelap dari kotak depan, tetap terlihat. -->
     <path
         android:fillColor="#1D4E7A"
-        android:pathData="M50,24h24a12,12 0 0,1 12,12v24a12,12 0 0,1 -12,12h-24a12,12 0 0,1 -12,-12v-24a12,12 0 0,1 12,-12z" />
+        android:pathData="M46,18h26a14,14 0 0,1 14,14v26a14,14 0 0,1 -14,14h-26a14,14 0 0,1 -14,-14v-26a14,14 0 0,1 14,-14z" />
     <!-- Kotak asli depan biru cerah. -->
     <path
         android:fillColor="#0B57D0"
-        android:pathData="M34,36h24a12,12 0 0,1 12,12v24a12,12 0 0,1 -12,12h-24a12,12 0 0,1 -12,-12v-24a12,12 0 0,1 12,-12z" />
+        android:pathData="M32,32h26a14,14 0 0,1 14,14v26a14,14 0 0,1 -14,14h-26a14,14 0 0,1 -14,-14v-26a14,14 0 0,1 14,-14z" />
     <!-- Huruf G: busur lingkaran terbuka di kanan atas. -->
     <path
         android:strokeColor="#FFFFFF"
-        android:strokeWidth="5.5"
+        android:strokeWidth="6.5"
         android:strokeLineCap="round"
         android:fillColor="#00000000"
-        android:pathData="M57,50a13,13 0 1,0 4,10" />
+        android:pathData="M56,47a15,15 0 1,0 5,12" />
     <!-- Palang G. -->
     <path
         android:strokeColor="#FFFFFF"
-        android:strokeWidth="5.5"
+        android:strokeWidth="6.5"
         android:strokeLineCap="round"
         android:fillColor="#00000000"
-        android:pathData="M46,60h13" />
+        android:pathData="M45,59h16" />
     <!-- Kepala panah duplikasi di ujung busur. -->
     <path
         android:strokeColor="#FFFFFF"
-        android:strokeWidth="5.5"
+        android:strokeWidth="6.5"
         android:strokeLineCap="round"
         android:strokeLineJoin="round"
         android:fillColor="#00000000"
-        android:pathData="M57,43v7h-7" />
+        android:pathData="M56,39v8h-8" />
 </vector>
