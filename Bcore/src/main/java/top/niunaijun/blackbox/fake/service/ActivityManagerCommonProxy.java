@@ -29,18 +29,6 @@ public class ActivityManagerCommonProxy {
     public static final String TAG = "CommonStub";
 
     @ProxyMethod("startActivity")
-    static void stripCloneGrant(Intent intent) {
-        Object stream = intent.getParcelableExtra(Intent.EXTRA_STREAM);
-        boolean cloneUri = stream instanceof Uri
-                && ((Uri) stream).getAuthority() != null
-                && ((Uri) stream).getAuthority().startsWith(
-                        BActivityThread.getAppPackageName());
-        if (cloneUri) {
-            intent.setFlags(intent.getFlags() & ~3);
-            intent.setClipData(null);
-        }
-    }
-
     public static class StartActivity extends MethodHook {
         @Override
         protected Object hook(Object who, Method method, Object[] args) throws Throwable {
@@ -84,10 +72,16 @@ public class ActivityManagerCommonProxy {
             // di sistem, flag grant membuat startActivity crash
             // SecurityException. Lepas flag grant-nya.
             try {
-                stripCloneGrant(intent);
-                Intent target = (Intent) intent.getParcelableExtra(
-                        Intent.EXTRA_INTENT);
-                if (target != null) stripCloneGrant(target);
+                android.net.Uri stream = intent.getParcelableExtra(
+                        Intent.EXTRA_STREAM);
+                if (stream != null && stream.getAuthority() != null
+                        && stream.getAuthority().startsWith(
+                                BActivityThread.getAppPackageName())) {
+                    intent.setFlags(intent.getFlags()
+                            & ~Intent.FLAG_GRANT_READ_URI_PERMISSION
+                            & ~Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+                    intent.setClipData(null);
+                }
             } catch (Throwable ignored) {
             }
             String dataString = intent.getDataString();
