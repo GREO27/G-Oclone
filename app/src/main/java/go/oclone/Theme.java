@@ -5,6 +5,7 @@ import android.content.Context;
 import android.content.SharedPreferences;
 import android.content.res.ColorStateList;
 import android.content.res.Configuration;
+import android.content.res.Resources;
 import android.graphics.Color;
 import android.graphics.drawable.ColorDrawable;
 import android.os.Build;
@@ -92,7 +93,13 @@ final class Theme {
         } else if (mode == MODE_LIGHT) {
             dark = false;
         } else {
-            int night = context.getResources().getConfiguration().uiMode
+            // Baca mode malam dari konfigurasi SISTEM, bukan dari
+            // resources konteks activity. Clone berjalan di proses
+            // yang sama dan konfigurasi activity host bisa tertimpa
+            // tema aplikasi clone (mis. clone tema terang membuat
+            // G'Oclone ikut terang padahal HP gelap). Resources
+            // sistem tidak terpengaruh override aplikasi mana pun.
+            int night = Resources.getSystem().getConfiguration().uiMode
                     & Configuration.UI_MODE_NIGHT_MASK;
             dark = night == Configuration.UI_MODE_NIGHT_YES;
         }

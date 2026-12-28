@@ -8,7 +8,9 @@ import android.graphics.Typeface;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
+import android.os.Environment;
 import android.os.Handler;
+import android.os.StatFs;
 import android.os.Looper;
 import android.text.method.LinkMovementMethod;
 import android.text.util.Linkify;
@@ -30,6 +32,7 @@ import java.io.File;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -156,12 +159,24 @@ public class SettingsActivity extends Activity {
         LinearLayout appBar = new LinearLayout(this);
         appBar.setOrientation(LinearLayout.HORIZONTAL);
         appBar.setGravity(Gravity.CENTER_VERTICAL);
+        // Judul pill sama style dan warnanya seperti nama aplikasi
+        // "G'Oclone" di halaman utama: teks 20sp bold di atas pill
+        // surfaceContainer setinggi 48dp.
         TextView title = new TextView(this);
         title.setText("Pengaturan");
-        title.setTextSize(24);
+        title.setTextSize(20);
         title.setTypeface(Typeface.DEFAULT_BOLD);
         title.setTextColor(theme.onSurface);
+        title.setGravity(Gravity.CENTER_VERTICAL);
+        GradientDrawable titleBg = new GradientDrawable();
+        titleBg.setColor(theme.surfaceContainer);
+        titleBg.setCornerRadius(dp(24));
+        title.setBackground(titleBg);
+        title.setPadding(dp(20), 0, dp(20), 0);
         appBar.addView(title, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, dp(48)));
+        View titleSpacer = new View(this);
+        appBar.addView(titleSpacer, new LinearLayout.LayoutParams(
                 0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         ImageButton back = new ImageButton(this);
         back.setImageResource(R.drawable.ic_arrow_back);
@@ -240,6 +255,10 @@ public class SettingsActivity extends Activity {
         gmsHint.setPadding(0, dp(4), 0, 0);
         addToRoot(root, gmsHint);
 
+        // --- Penyimpanan (di atas Tentang) ---
+        addToRoot(root, sectionTitle("Penyimpanan"));
+        addStorageSection(root);
+
         // --- Tentang ---
         addToRoot(root, sectionTitle("Tentang"));
         TextView about = body("G'Oclone \u2022 Versi " + appVersion() + "\n\n"
@@ -254,6 +273,86 @@ public class SettingsActivity extends Activity {
         addToRoot(root, about);
 
         setContentView(scroll);
+    }
+
+
+    /**
+     * Penyimpanan internal HP: Bebas, Terpakai + persen, Total, dan
+     * bar progres, mirip tampilan Device Info HW. Angka sebenarnya
+     * dari StatFs penyimpanan internal; eksternal tidak ditampilkan.
+     */
+    private void addStorageSection(LinearLayout root) {
+        long total = 0;
+        long free = 0;
+        try {
+            StatFs stat = new StatFs(
+                    Environment.getDataDirectory().getPath());
+            total = stat.getTotalBytes();
+            free = stat.getAvailableBytes();
+        } catch (Throwable ignored) {
+        }
+        long used = Math.max(0, total - free);
+        int percent = total > 0
+                ? (int) Math.round(used * 100.0 / total) : 0;
+
+        TextView label = body("Penyimpanan Internal");
+        label.setTextColor(theme.onSurface);
+        label.setTypeface(Typeface.DEFAULT_BOLD);
+        addToRoot(root, label);
+
+        addStorageRow(root, "Bebas:", formatGib(free));
+        addStorageRow(root, "Terpakai:",
+                formatGib(used) + "  " + percent + "%");
+        addStorageRow(root, "Total:", formatGib(total));
+
+        // Bar progres: bagian terpakai berwarna primary di atas
+        // jalur surfaceContainer, sudut membulat.
+        LinearLayout bar = new LinearLayout(this);
+        bar.setOrientation(LinearLayout.HORIZONTAL);
+        GradientDrawable track = new GradientDrawable();
+        track.setColor(theme.surfaceContainer);
+        track.setCornerRadius(dp(3));
+        bar.setBackground(track);
+        View fill = new View(this);
+        GradientDrawable fillBg = new GradientDrawable();
+        fillBg.setColor(theme.primary);
+        fillBg.setCornerRadius(dp(3));
+        fill.setBackground(fillBg);
+        bar.addView(fill, new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.MATCH_PARENT,
+                Math.max(percent, 1)));
+        View rest = new View(this);
+        bar.addView(rest, new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.MATCH_PARENT,
+                Math.max(100 - percent, 0)));
+        LinearLayout.LayoutParams barParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(6));
+        barParams.topMargin = dp(10);
+        root.addView(bar, barParams);
+    }
+
+    private void addStorageRow(LinearLayout root, String name,
+                               String value) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        TextView nameView = body(name);
+        row.addView(nameView, new LinearLayout.LayoutParams(
+                dp(110), ViewGroup.LayoutParams.WRAP_CONTENT));
+        TextView valueView = body(value);
+        valueView.setTextColor(theme.onSurface);
+        row.addView(valueView, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT));
+        LinearLayout.LayoutParams rowParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT);
+        rowParams.topMargin = dp(4);
+        root.addView(row, rowParams);
+    }
+
+    private String formatGib(long bytes) {
+        return String.format(Locale.US, "%.2f GiB",
+                bytes / 1073741824.0);
     }
 
     /** Ruang relevan yang belum terpasang layanan Google Play. */
