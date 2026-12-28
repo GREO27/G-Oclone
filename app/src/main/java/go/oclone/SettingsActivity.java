@@ -11,6 +11,7 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.text.method.LinkMovementMethod;
+import android.text.util.Linkify;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
@@ -180,9 +181,9 @@ public class SettingsActivity extends Activity {
 
         // --- Layanan Google Play ---
         addToRoot(root, sectionTitle("Layanan Google Play"));
-        addToRoot(root, body("Memasang layanan Google Play ke ruang clone. "
-                + "Diperlukan aplikasi clone yang memeriksanya, misalnya WhatsApp. "
-                + "Login akun Google di dalam clone tidak dijamin berhasil."));
+        addToRoot(root, body("Diperlukan oleh beberapa aplikasi "
+                + "(mis. WhatsApp) di ruang clone. Login akun Google "
+                + "tidak dijamin berhasil."));
 
         LinearLayout gmsRow = new LinearLayout(this);
         gmsRow.setOrientation(LinearLayout.HORIZONTAL);
@@ -214,20 +215,21 @@ public class SettingsActivity extends Activity {
         gmsStatus = body("Status: memeriksa…");
         gmsStatus.setPadding(0, dp(8), 0, 0);
         addToRoot(root, gmsStatus);
-        TextView gmsHint = body("Tekan lama tombol di atas untuk menghapus "
-                + "layanan Google Play dari ruang clone. Clone pengguna "
-                + "tidak ikut terhapus.");
+        TextView gmsHint = body("Tekan lama tombol untuk mencopot "
+                + "layanan (aplikasi clone tetap aman).");
         gmsHint.setPadding(0, dp(4), 0, 0);
         addToRoot(root, gmsHint);
 
         // --- Tentang ---
         addToRoot(root, sectionTitle("Tentang"));
-        TextView about = body("G'Oclone versi " + appVersion() + "\n"
-                + "Pembuat: GREO27\n\n"
-                + "Berbasis engine container MaxCloner, turunan "
-                + "NewBlackbox/BlackBox, berlisensi Apache-2.0. "
-                + "Antarmuka dan modifikasi oleh GREO27.\n\n"
-                + "GitHub: https://github.com/GREO27");
+        TextView about = body("G'Oclone \u2022 Versi " + appVersion() + "\n"
+                + "Pengembang: GREO27\n"
+                + "Dibangun menggunakan container engine MaxCloner "
+                + "(turunan dari NewBlackbox/BlackBox) di bawah lisensi "
+                + "Apache-2.0. Desain antarmuka dan modifikasi "
+                + "dikembangkan oleh GREO27.\n"
+                + "GitHub: https://github.com/GREO27/G-Oclone");
+        about.setAutoLinkMask(Linkify.WEB_URLS);
         about.setMovementMethod(LinkMovementMethod.getInstance());
         about.setLinkTextColor(theme.primary);
         addToRoot(root, about);
@@ -247,9 +249,9 @@ public class SettingsActivity extends Activity {
     /** Terapkan status ruang terpasang ke UI, urut menaik. */
     private void applyGmsState() {
         if (gmsRooms.isEmpty()) {
-            gmsStatus.setText("Layanan belum terpasang di ruang mana pun.");
+            gmsStatus.setText("Status: Belum terpasang.");
         } else {
-            gmsStatus.setText("Layanan terpasang di ruang "
+            gmsStatus.setText("Status: Terpasang di ruang "
                     + Rooms.formatRooms(gmsRooms) + ".");
         }
         gmsButton.setEnabled(!gmsBusy);

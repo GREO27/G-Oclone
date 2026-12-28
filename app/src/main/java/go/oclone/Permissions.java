@@ -78,12 +78,15 @@ final class Permissions {
         pendingLaunch = launch;
         M3.dialog(activity, theme, "Izin untuk " + label,
                 M3.body(activity, theme,
-                        "Clone ini memakai: " + names + ". Izin "
-                                + "diberikan ke G'Oclone dan berlaku "
-                                + "untuk semua clone di dalamnya, karena "
-                                + "clone berbagi identitas dengan "
-                                + "G'Oclone. Lewati bila tidak mau; clone "
-                                + "tetap bisa dibuka."),
+                        "Clone ini membutuhkan izin :\n"
+                                + names + ".\n"
+                                + "Jika izin diberikan ke G'Oclone ini "
+                                + "berlaku untuk semua aplikasi clone di "
+                                + "dalamnya, jadi jika ada aplikasi lain "
+                                + "yang membutuh izin yang sama maka kamu "
+                                + "tidak perlu mengaktifkan nya lagi.\n"
+                                + "lewati bila tidak mau memberikan izin, "
+                                + "aplikasi clone tetap bisa dibuka."),
                 "Izinkan", null,
                 () -> activity.requestPermissions(
                         missing.toArray(new String[0]), REQUEST_CLONE),
@@ -91,7 +94,7 @@ final class Permissions {
                     // Dilewati: clone tetap dibuka.
                     pendingLaunch = null;
                     launch.run();
-                });
+                }, "Lewati");
     }
 
     /** Hasil permintaan izin clone: clone dibuka apa pun hasilnya. */

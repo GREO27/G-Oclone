@@ -11,7 +11,7 @@ android {
         applicationId "go.oclone"
         minSdk rootProject.ext.minSdk
         targetSdk rootProject.ext.targetSdkVersion
-        versionCode 2720
+        versionCode 2721
         versionName "0.5.8"
 
         ndk {
