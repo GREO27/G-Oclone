@@ -1,6 +1,7 @@
 package go.oclone;
 
 import android.app.Activity;
+import android.app.UiModeManager;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.content.res.ColorStateList;
@@ -9,6 +10,7 @@ import android.content.res.Resources;
 import android.graphics.Color;
 import android.graphics.drawable.ColorDrawable;
 import android.os.Build;
+import android.provider.Settings;
 import android.view.ContextThemeWrapper;
 import android.view.View;
 import android.view.Window;
@@ -93,17 +95,43 @@ final class Theme {
         } else if (mode == MODE_LIGHT) {
             dark = false;
         } else {
-            // Baca mode malam dari konfigurasi SISTEM, bukan dari
-            // resources konteks activity. Clone berjalan di proses
-            // yang sama dan konfigurasi activity host bisa tertimpa
-            // tema aplikasi clone (mis. clone tema terang membuat
-            // G'Oclone ikut terang padahal HP gelap). Resources
-            // sistem tidak terpengaruh override aplikasi mana pun.
-            int night = Resources.getSystem().getConfiguration().uiMode
-                    & Configuration.UI_MODE_NIGHT_MASK;
-            dark = night == Configuration.UI_MODE_NIGHT_YES;
+            dark = systemDark(context);
         }
         return new Theme(dark);
+    }
+
+
+    /**
+     * Tema gelap sistem HP, dibaca berurutan dari sumber yang
+     * tidak terpengaruh aplikasi clone seproses:
+     * 1. UiModeManager.getNightMode() (MODE_NIGHT_YES/NO).
+     * 2. Settings.Secure "ui_night_mode" (2=gelap, 1=terang).
+     * 3. Konfigurasi Resources sistem.
+     * 0.5.13 hanya memakai jalur 3 dan terbukti salah baca di
+     * perangkat Greo (HP gelap terbaca terang), jadi jalur 1-2
+     * yang membaca setelan sistem langsung didahulukan.
+     */
+    private static boolean systemDark(Context context) {
+        try {
+            UiModeManager ui = (UiModeManager) context
+                    .getSystemService(Context.UI_MODE_SERVICE);
+            if (ui != null) {
+                int night = ui.getNightMode();
+                if (night == UiModeManager.MODE_NIGHT_YES) return true;
+                if (night == UiModeManager.MODE_NIGHT_NO) return false;
+            }
+        } catch (Exception ignored) {
+        }
+        try {
+            int night = Settings.Secure.getInt(
+                    context.getContentResolver(), "ui_night_mode", -1);
+            if (night == UiModeManager.MODE_NIGHT_YES) return true;
+            if (night == UiModeManager.MODE_NIGHT_NO) return false;
+        } catch (Exception ignored) {
+        }
+        int night = Resources.getSystem().getConfiguration().uiMode
+                & Configuration.UI_MODE_NIGHT_MASK;
+        return night == Configuration.UI_MODE_NIGHT_YES;
     }
 
     /**
