@@ -10,6 +10,7 @@ import top.niunaijun.blackbox.BlackBoxCore;
 import top.niunaijun.blackbox.fake.hook.ClassInvocationStub;
 import top.niunaijun.blackbox.utils.compat.ContextCompat;
 import top.niunaijun.blackbox.utils.Slog;
+import top.niunaijun.blackbox.utils.ErrorLog;
 import android.os.Bundle;
 import top.niunaijun.blackbox.utils.AttributionSourceUtils;
 
@@ -92,6 +93,7 @@ public class ContentProviderStub extends ClassInvocationStub implements BContent
                 Throwable cause = e.getCause();
                 if (isUidMismatchError(cause)) {
                     Slog.w(TAG, "UID mismatch in ContentProvider call, returning safe default: " + cause.getMessage());
+                    ErrorLog.log("provider:" + methodName, cause);
                     return getSafeDefaultValue(methodName, method.getReturnType());
                 } else if (cause instanceof RuntimeException) {
                     String message = cause.getMessage();

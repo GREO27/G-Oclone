@@ -173,6 +173,16 @@ public class SettingsActivity extends Activity {
         titleBg.setCornerRadius(dp(24));
         title.setBackground(titleBg);
         title.setPadding(dp(20), 0, dp(20), 0);
+        // Halaman log tersembunyi: tekan judul 7 kali.
+        final int[] titleTaps = {0};
+        title.setOnClickListener(v -> {
+            titleTaps[0]++;
+            if (titleTaps[0] >= 7) {
+                titleTaps[0] = 0;
+                startActivity(new android.content.Intent(this,
+                        LogActivity.class));
+            }
+        });
         appBar.addView(title, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, dp(48)));
         View titleSpacer = new View(this);

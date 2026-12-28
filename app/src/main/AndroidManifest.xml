@@ -47,5 +47,8 @@
             android:name=".SettingsActivity"
             android:exported="false"
             android:label="Pengaturan" />
+            <activity
+            android:name=".LogActivity"
+            android:exported="false" />
     </application>
 </manifest>
