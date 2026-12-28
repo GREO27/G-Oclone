@@ -7,6 +7,7 @@ import android.content.pm.PackageManager;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Build;
+import android.os.Environment;
 import android.os.Bundle;
 import android.provider.Settings;
 import android.view.Gravity;
@@ -63,6 +64,8 @@ public class PermissionsActivity extends Activity {
                     Manifest.permission.READ_EXTERNAL_STORAGE,
                     Manifest.permission.WRITE_EXTERNAL_STORAGE));
         }
+        groups.add(new Group("Berkas",
+                "android.permission.MANAGE_EXTERNAL_STORAGE"));
         groups.add(new Group("Kamera", Manifest.permission.CAMERA));
         groups.add(new Group("Mikrofon", Manifest.permission.RECORD_AUDIO));
         groups.add(new Group("Lokasi",
@@ -165,6 +168,10 @@ public class PermissionsActivity extends Activity {
     }
 
     private boolean granted(Group group) {
+        if ("Berkas".equals(group.name)) {
+            return Build.VERSION.SDK_INT < 30
+                    || Environment.isExternalStorageManager();
+        }
         for (String permission : group.permissions) {
             if (checkSelfPermission(permission)
                     == PackageManager.PERMISSION_GRANTED) return true;
@@ -207,6 +214,14 @@ public class PermissionsActivity extends Activity {
     }
 
     private void toggle(Group group, boolean on) {
+        if ("Berkas".equals(group.name)) {
+            // Akses semua berkas diatur di halaman sistem.
+            Intent intent = new Intent(
+                    Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
+                    Uri.parse("package:" + getPackageName()));
+            startActivity(intent);
+            return;
+        }
         if (!on) {
             // Langsung popup sistem, tanpa popup aplikasi.
             requestPermissions(group.permissions, 51);

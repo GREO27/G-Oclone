@@ -94,7 +94,7 @@ public class SettingsActivity extends Activity {
         view.setTextSize(14);
         view.setTypeface(Typeface.DEFAULT_BOLD);
         view.setTextColor(theme.primary);
-        view.setPadding(0, dp(24), 0, dp(8));
+        view.setPadding(0, dp(12), 0, dp(8));
         return view;
     }
 
@@ -226,7 +226,7 @@ public class SettingsActivity extends Activity {
                 new android.content.Intent(this,
                         PermissionsActivity.class)));
         permRow.addView(permButton);
-        permRow.setPadding(0, dp(12), 0, dp(12));
+        permRow.setPadding(0, dp(12), 0, 0);
         addToRoot(root, permRow);
 
         // --- Layanan Google Play ---
