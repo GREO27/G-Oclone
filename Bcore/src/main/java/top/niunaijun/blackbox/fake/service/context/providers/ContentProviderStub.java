@@ -63,9 +63,13 @@ public class ContentProviderStub extends ClassInvocationStub implements BContent
                     if (arg instanceof String) {
                         String strArg = (String) arg;
                         
-                        if (!isSystemProviderAuthority(strArg)) {
-                            
-                            args[i] = mAppPkg;
+                        // Hanya nama paket pemanggil yang diganti
+                        // ke host. String lain (mode "r", urutan,
+                        // authority) jangan disentuh: menggantinya
+                        // membuat openFile pemilih berkas kosong.
+                        if (strArg.equals(
+                                BActivityThread.getAppPackageName())) {
+                            args[i] = BlackBoxCore.getHostPkg();
                         }
                     }
                 }
