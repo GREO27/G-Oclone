@@ -406,10 +406,10 @@ public class SettingsActivity extends Activity {
                     // Satu pindai per ruang untuk dua cek; dulu
                     // installedInRoom dipanggil dua kali per ruang.
                     java.util.List<android.content.pm.ApplicationInfo>
-                            installed = Rooms.installedInRoom(room);
+                            roomApps = Rooms.installedInRoom(room);
                     boolean hasClone = Rooms.hasUserClone(
-                            installed, getPackageName());
-                    boolean hasGms = Rooms.gmsInstalled(room, installed);
+                            roomApps, getPackageName());
+                    boolean hasGms = Rooms.gmsInstalled(room, roomApps);
                     if (hasClone || hasGms) relevant.add(room);
                     if (hasGms) installed.add(room);
                 }
