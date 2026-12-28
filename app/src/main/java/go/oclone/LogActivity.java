@@ -92,7 +92,7 @@ public class LogActivity extends Activity {
         body.setText("Ehhh.... ngapain lu kesini bang? Nyasar ato gimana, disini opsi buat pengembang cuman gwehj (GREO27) yang boleh kesini mending lu balik dah_-");
         body.setTextSize(14);
         body.setTextColor(theme.onSurfaceVariant);
-        body.setPadding(0, dp(16), 0, dp(12));
+        body.setPadding(0, dp(12), 0, dp(12));
         root.addView(body);
 
         File flag = new File(DIR, "error_log_enabled");
@@ -132,14 +132,14 @@ public class LogActivity extends Activity {
         pathTitle.setTextSize(16);
         pathTitle.setTypeface(Typeface.DEFAULT_BOLD);
         pathTitle.setTextColor(theme.onSurface);
-        pathTitle.setPadding(0, dp(20), 0, dp(8));
+        pathTitle.setPadding(0, dp(12), 0, dp(8));
         root.addView(pathTitle);
 
         TextView path = new TextView(this);
         path.setText(DIR);
         path.setTextSize(12);
         path.setTextColor(theme.onSurfaceVariant);
-        path.setPadding(0, 0, 0, dp(8));
+        path.setPadding(0, 0, 0, dp(12));
         root.addView(path);
 
         android.widget.ScrollView scroll =
