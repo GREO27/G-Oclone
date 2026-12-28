@@ -1,8 +1,25 @@
 # G'Oclone
+adalah aplikasi clone berbasis container untuk menjalankan beberapa akun dari aplikasi yang sama dalam satu perangkat. Setiap clone berjalan di ruang terpisah dengan data yang tidak saling bercampur. _Aplikasi ini tidak memiliki iklan, pelacak (tracker), maupun koneksi ke server eksternal._
 
-Jalankan beberapa salinan independen dari aplikasi Android yang sama di dalam satu *container* virtualisasi *userspace* yang terisolasi—tanpa *root*, tanpa iklan, tanpa pelacak, dan tanpa batas jumlah kloning.
+**Fitur:**
 
-**G'Oclone** adalah *fork* lanjutan dari MaxCloner (berbasis [ALEX5402/NewBlackbox](https://github.com/ALEX5402/NewBlackbox) dan mesin virtual BlackBox), dengan fokus pada privasi yang lebih bersih, penghapusan *log collector*, serta dukungan penuh *split APK*.
+- Menggandakan aplikasi yang sama berkali-kali dalam ruang terpisah dengan data mandiri.
+
+- Dukungan Layanan Google Play yang bisa dipasang per ruang, lengkap dengan pilihan ruang dan info ukuran data.
+
+- Permintaan izin bertahap: izin notifikasi diminta di awal, sedangkan izin lainnya hanya diminta saat aplikasi clone yang membutuhkannya dibuka.
+
+- Tampilan antarmuka dan dialog bergaya Material 3
+
+**Catatan keamanan:**
+
+**Deteksi Riskware:** Beberapa antivirus mungkin menandai aplikasi ini sebagai riskware karena cara kerjanya yang menggunakan **_virtualisasi/hook,_** target Android 9, dan daftar izin yang banyak. Ini **_bukan malware,_** melainkan pola teknis yang umum pada aplikasi cloner.
+
+**Batasan penggunaan:** Jangan gunakan untuk **_m-banking, e-wallet, atau akun utama._** Aplikasi yang berjalan di dalam container juga berisiko **_dibatasi_** atau **_diblokir_** oleh layanan aslinya.
+
+**Penyimpanan data:** _Menghapus G'Oclone atau membersihkan data aplikasinya akan menghapus seluruh aplikasi clone beserta datanya._
+
+**G'Oclone** ini *fork* lanjutan dari MaxCloner (berbasis [ALEX5402/NewBlackbox](https://github.com/ALEX5402/NewBlackbox) dan mesin virtual BlackBox), dengan fokus pada privasi yang lebih bersih, penghapusan *log collector*, serta dukungan penuh *split APK*.
 
 ## Instalasi
 
@@ -10,7 +27,7 @@ Unduh APK terbaru dari halaman [Releases](https://github.com/GREO27/G-Oclone/rel
 
 > Google Play Protect dapat menandai mesin kloning aplikasi sebagai kategori berisiko. Jika muncul peringatan, ketuk **Detail selengkapnya → Tetap instal**.
 
-### Pembaruan Otomatis via Obtainium
+* **Pembaruan Otomatis via Obtainium**
 Tambahkan URL `https://github.com/GREO27/G-Oclone` ke [Obtainium](https://github.com/ImranR98/Obtainium) untuk melacak rilis terbaru secara otomatis.
 
 ## Perubahan Utama & Catatan Privasi
