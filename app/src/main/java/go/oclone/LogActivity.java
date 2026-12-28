@@ -91,6 +91,7 @@ public class LogActivity extends Activity {
         TextView body = new TextView(this);
         body.setText("Ehhh.... ngapain lu kesini bang? Nyasar ato gimana, disini opsi buat pengembang cuman gwehj (GREO27) yang boleh kesini mending lu balik dah_-");
         body.setTextSize(14);
+        body.setLineSpacing(0, 1.3f);
         body.setTextColor(theme.onSurfaceVariant);
         body.setPadding(0, dp(12), 0, dp(8));
         root.addView(body);

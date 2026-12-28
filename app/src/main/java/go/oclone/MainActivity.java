@@ -663,18 +663,7 @@ public class MainActivity extends Activity {
                     // tampil di kelompok bawah, dipisah garis tipis.
                     List<CloneItem> result = new ArrayList<>(userClones);
                     if (!googleClones.isEmpty()) {
-                        // Judul kelompok menyebut ruang yang benar-benar
-                        // terpasang, urut menaik: [ 1, 2, 3 ].
-                        StringBuilder header =
-                                new StringBuilder("Layanan Google Play [ ");
-                        boolean firstRoom = true;
-                        for (int room : gmsRooms) {
-                            if (!firstRoom) header.append(", ");
-                            header.append(room);
-                            firstRoom = false;
-                        }
-                        header.append(" ]");
-                        result.add(new CloneItem(header.toString(),
+                        result.add(new CloneItem("Layanan Google Play",
                                 "", null, 1, true, true));
                         result.addAll(googleClones);
                     }

@@ -101,11 +101,11 @@ final class Rooms {
 
     /** Format keterangan Greo: [1, 3], urut menaik. */
     static String formatRooms(List<Integer> rooms) {
-        StringBuilder sb = new StringBuilder("[");
+        StringBuilder out = new StringBuilder();
         for (int i = 0; i < rooms.size(); i++) {
-            if (i > 0) sb.append(", ");
-            sb.append(rooms.get(i));
+            if (i > 0) out.append(" | ");
+            out.append("[ ").append(rooms.get(i)).append(" ]");
         }
-        return sb.append("]").toString();
+        return out.toString();
     }
 }
