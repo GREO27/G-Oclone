@@ -125,6 +125,15 @@ final class M3 {
             settled[0] = true;
             if (onCancel != null) onCancel.run();
         });
+        // Jalur cadangan: dialog tertutup dengan cara apa pun selain
+        // tombol positif/batal (tombol kembali, ketuk luar) tetap
+        // menjalankan onCancel. Untuk dialog izin artinya clone
+        // tetap dibuka.
+        dialog.setOnDismissListener(d -> {
+            if (settled[0]) return;
+            settled[0] = true;
+            if (onCancel != null) onCancel.run();
+        });
 
         Button cancel = actionButton(activity, theme, cancelText);
         cancel.setOnClickListener(v -> {
