@@ -37,8 +37,8 @@ public class ActivityManagerCommonProxy {
                         BActivityThread.getAppPackageName())) {
             cloneUri = true;
         }
-        android.net.Uri stream = intent.getParcelableExtra(
-                Intent.EXTRA_STREAM);
+        android.net.Uri stream = (android.net.Uri) intent
+                .getParcelableExtra(Intent.EXTRA_STREAM);
         if (stream != null && stream.getAuthority() != null
                 && stream.getAuthority().startsWith(
                         BActivityThread.getAppPackageName())) {
@@ -109,7 +109,7 @@ public class ActivityManagerCommonProxy {
             // SecurityException. Lepas flag grant-nya.
             try {
                 stripCloneGrant(intent);
-                Intent target = intent.getParcelableExtra(
+                Intent target = (Intent) intent.getParcelableExtra(
                         Intent.EXTRA_INTENT);
                 if (target != null) stripCloneGrant(target);
             } catch (Throwable ignored) {
