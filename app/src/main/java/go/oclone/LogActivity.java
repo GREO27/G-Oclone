@@ -135,12 +135,6 @@ public class LogActivity extends Activity {
         pathTitle.setPadding(0, dp(12), 0, dp(8));
         root.addView(pathTitle);
 
-        TextView path = new TextView(this);
-        path.setText(DIR);
-        path.setTextSize(12);
-        path.setTextColor(theme.onSurfaceVariant);
-        path.setPadding(0, 0, 0, dp(12));
-        root.addView(path);
 
         android.widget.ScrollView scroll =
                 new android.widget.ScrollView(this);
