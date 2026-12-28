@@ -68,6 +68,22 @@ public class ActivityManagerCommonProxy {
                 intent.setData(FileProviderHandler.convertFileUri(BActivityThread.getApplication(), intent.getData()));
                 return method.invoke(who, args);
             }
+            // Berbagi berkas clone: provider clone tidak terdaftar
+            // di sistem, flag grant membuat startActivity crash
+            // SecurityException. Lepas flag grant-nya.
+            try {
+                android.net.Uri stream = intent.getParcelableExtra(
+                        Intent.EXTRA_STREAM);
+                if (stream != null && stream.getAuthority() != null
+                        && stream.getAuthority().startsWith(
+                                BActivityThread.getAppPackageName())) {
+                    intent.setFlags(intent.getFlags()
+                            & ~Intent.FLAG_GRANT_READ_URI_PERMISSION
+                            & ~Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+                    intent.setClipData(null);
+                }
+            } catch (Throwable ignored) {
+            }
             String dataString = intent.getDataString();
             if (dataString != null && dataString.equals("package:" + BActivityThread.getAppPackageName())) {
                 intent.setData(Uri.parse("package:" + BlackBoxCore.getHostPkg()));

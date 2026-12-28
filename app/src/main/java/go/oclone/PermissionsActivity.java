@@ -274,11 +274,8 @@ public class PermissionsActivity extends Activity {
         }
         if (denied) {
             M3.snackbar(this, theme,
-                    "Izin belum aktif. Aktifkan di halaman sistem.", 24);
-            Intent intent = new Intent(
-                    Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                    Uri.parse("package:" + getPackageName()));
-            startActivity(intent);
+                    "Izin ditolak permanen oleh sistem. "
+                            + "Popup tidak bisa dimunculkan lagi.", 24);
         }
     }
 }

@@ -263,7 +263,7 @@ public class SettingsActivity extends Activity {
 
         // Keterangan ruang terpasang di bawah tombol, urut menaik.
         gmsStatus = body("Status: memeriksa…");
-        gmsStatus.setPadding(0, dp(8), 0, 0);
+        gmsStatus.setPadding(0, dp(12), 0, 0);
         addToRoot(root, gmsStatus);
         TextView gmsHint = body("Tekan lama tombol untuk mencopot "
                 + "layanan (aplikasi clone tetap aman).");
