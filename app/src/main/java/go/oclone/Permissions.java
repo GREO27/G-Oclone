@@ -12,9 +12,7 @@ import android.text.style.StyleSpan;
 import android.widget.TextView;
 
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 
 /**
  * Izin kontekstual. Di awal aplikasi hanya notifikasi yang diminta,
@@ -123,9 +121,8 @@ final class Permissions {
                     .getPackageInfo(packageName,
                             PackageManager.GET_PERMISSIONS);
             if (info.requestedPermissions == null) return missing;
-            Map<String, Boolean> allowed = allowedPermissions();
             for (String permission : info.requestedPermissions) {
-                if (!allowed.containsKey(permission)) continue;
+                if (!ALLOWED.contains(permission)) continue;
                 if (missing.contains(permission)) continue;
                 if (activity.checkSelfPermission(permission)
                         != PackageManager.PERMISSION_GRANTED) {
@@ -139,32 +136,36 @@ final class Permissions {
         return missing;
     }
 
-    /** Izin yang boleh diminta kontekstual, beserta nama tampilnya. */
-    private static Map<String, Boolean> allowedPermissions() {
-        Map<String, Boolean> allowed = new LinkedHashMap<>();
-        allowed.put(Manifest.permission.CAMERA, true);
-        allowed.put(Manifest.permission.RECORD_AUDIO, true);
-        allowed.put(Manifest.permission.ACCESS_FINE_LOCATION, true);
-        allowed.put(Manifest.permission.ACCESS_COARSE_LOCATION, true);
-        allowed.put(Manifest.permission.READ_CONTACTS, true);
+    /** Izin yang boleh diminta kontekstual. Dibangun sekali,
+     *  bukan map baru tiap clone dibuka. */
+    private static final java.util.Set<String> ALLOWED =
+            allowedPermissions();
+
+    private static java.util.Set<String> allowedPermissions() {
+        java.util.Set<String> allowed = new java.util.HashSet<>();
+        allowed.add(Manifest.permission.CAMERA);
+        allowed.add(Manifest.permission.RECORD_AUDIO);
+        allowed.add(Manifest.permission.ACCESS_FINE_LOCATION);
+        allowed.add(Manifest.permission.ACCESS_COARSE_LOCATION);
+        allowed.add(Manifest.permission.READ_CONTACTS);
         if (Build.VERSION.SDK_INT >= 33) {
-            allowed.put(Manifest.permission.READ_MEDIA_IMAGES, true);
-            allowed.put(Manifest.permission.READ_MEDIA_VIDEO, true);
-            allowed.put(Manifest.permission.READ_MEDIA_AUDIO, true);
-            allowed.put(Manifest.permission.POST_NOTIFICATIONS, true);
-            allowed.put(Manifest.permission.NEARBY_WIFI_DEVICES, true);
+            allowed.add(Manifest.permission.READ_MEDIA_IMAGES);
+            allowed.add(Manifest.permission.READ_MEDIA_VIDEO);
+            allowed.add(Manifest.permission.READ_MEDIA_AUDIO);
+            allowed.add(Manifest.permission.POST_NOTIFICATIONS);
+            allowed.add(Manifest.permission.NEARBY_WIFI_DEVICES);
         } else {
-            allowed.put(Manifest.permission.READ_EXTERNAL_STORAGE, true);
+            allowed.add(Manifest.permission.READ_EXTERNAL_STORAGE);
         }
         if (Build.VERSION.SDK_INT <= 28) {
-            allowed.put(Manifest.permission.WRITE_EXTERNAL_STORAGE, true);
+            allowed.add(Manifest.permission.WRITE_EXTERNAL_STORAGE);
         }
         if (Build.VERSION.SDK_INT >= 31) {
-            allowed.put(Manifest.permission.BLUETOOTH_CONNECT, true);
-            allowed.put(Manifest.permission.BLUETOOTH_SCAN, true);
+            allowed.add(Manifest.permission.BLUETOOTH_CONNECT);
+            allowed.add(Manifest.permission.BLUETOOTH_SCAN);
         }
         if (Build.VERSION.SDK_INT >= 29) {
-            allowed.put(Manifest.permission.ACTIVITY_RECOGNITION, true);
+            allowed.add(Manifest.permission.ACTIVITY_RECOGNITION);
         }
         return allowed;
     }

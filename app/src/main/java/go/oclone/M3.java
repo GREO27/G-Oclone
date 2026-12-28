@@ -72,6 +72,12 @@ final class M3 {
                        List<android.widget.CheckBox> checks,
                        Runnable onPositive, Runnable onCancel,
                        String cancelText) {
+        // Dialog di activity yang sedang ditutup melempar
+        // BadTokenException; lewati saja.
+        if (activity.isFinishing() || activity.isDestroyed()) {
+            if (onCancel != null) onCancel.run();
+            return;
+        }
         LinearLayout root = new LinearLayout(activity);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setPadding(dp(activity, 24), dp(activity, 24),
@@ -108,6 +114,12 @@ final class M3 {
         AlertDialog dialog = new AlertDialog.Builder(activity)
                 .setView(root)
                 .create();
+        // Tombol kembali / ketuk di luar = batal: onCancel harus
+        // tetap jalan (mis. dialog izin: clone tetap dibuka,
+        // bukan menggantung dan menahan activity).
+        dialog.setOnCancelListener(d -> {
+            if (onCancel != null) onCancel.run();
+        });
 
         Button cancel = actionButton(activity, theme, cancelText);
         cancel.setOnClickListener(v -> {
@@ -174,6 +186,7 @@ final class M3 {
     static void options(Activity activity, Theme theme, String title,
                         String[] labels, int dangerIndex,
                         java.util.function.IntConsumer onPick) {
+        if (activity.isFinishing() || activity.isDestroyed()) return;
         LinearLayout root = new LinearLayout(activity);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setPadding(dp(activity, 24), dp(activity, 24),
@@ -235,6 +248,9 @@ final class M3 {
     }
 
     private static TextView currentSnackbar;
+    private static final Handler SNACKBAR_HANDLER =
+            new Handler(Looper.getMainLooper());
+    private static Runnable snackbarTimeout;
 
     /**
      * Notifikasi singkat gaya Android terbaru: pill membulat di
@@ -249,10 +265,15 @@ final class M3 {
                 ? activity.getWindow().getDecorView() : null;
         if (!(decor instanceof FrameLayout)) return;
         FrameLayout host = (FrameLayout) decor;
+        if (snackbarTimeout != null) {
+            SNACKBAR_HANDLER.removeCallbacks(snackbarTimeout);
+            snackbarTimeout = null;
+        }
         if (currentSnackbar != null && currentSnackbar.getParent() != null) {
             ((ViewGroup) currentSnackbar.getParent())
                     .removeView(currentSnackbar);
         }
+        currentSnackbar = null;
         TextView pill = new TextView(activity);
         pill.setText(message);
         pill.setTextSize(14);
@@ -276,7 +297,7 @@ final class M3 {
         host.addView(pill, params);
         currentSnackbar = pill;
         pill.animate().alpha(1f).setDuration(180).start();
-        new Handler(Looper.getMainLooper()).postDelayed(() -> {
+        snackbarTimeout = () -> {
             if (pill.getParent() == null) return;
             pill.animate().alpha(0f).setDuration(220)
                     .withEndAction(() -> {
@@ -285,6 +306,7 @@ final class M3 {
                         }
                         if (currentSnackbar == pill) currentSnackbar = null;
                     }).start();
-        }, 3200);
+        };
+        SNACKBAR_HANDLER.postDelayed(snackbarTimeout, 3200);
     }
 }

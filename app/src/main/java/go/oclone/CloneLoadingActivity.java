@@ -39,7 +39,8 @@ public class CloneLoadingActivity extends Activity {
     static final String EXTRA_LABEL = "label";
     static final String EXTRA_USER_ID = "user_id";
 
-    private final ExecutorService executor = Executors.newFixedThreadPool(2);
+    // Satu thread cukup: launch clone hanya satu tugas.
+    private final ExecutorService executor = Executors.newSingleThreadExecutor();
     private final Handler main = new Handler(Looper.getMainLooper());
     private final AtomicBoolean launching = new AtomicBoolean(false);
 
@@ -159,6 +160,7 @@ public class CloneLoadingActivity extends Activity {
 
     private void launch(String packageName, String label, int userId) {
         if (!launching.compareAndSet(false, true)) return;
+        try {
         executor.execute(() -> {
             boolean ok = false;
             String error = null;
@@ -206,6 +208,10 @@ public class CloneLoadingActivity extends Activity {
                 }
             });
         });
+        } catch (Throwable e) {
+            showError("Clone " + label + " gagal dibuka: "
+                    + describe(e) + " Coba ketuk lagi dari daftar clone.");
+        }
     }
 
     private void showError(String message) {

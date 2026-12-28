@@ -4,6 +4,8 @@ import android.app.Activity;
 import android.content.Intent;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
 import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
@@ -81,11 +83,22 @@ public class PickerActivity extends Activity {
         final String label;
         final String packageName;
         final Drawable icon;
+        /** Icon dirender 48dp sekali di thread latar: scroll tidak
+         *  menggambar drawable ukuran penuh berulang kali. */
+        final Bitmap iconBitmap;
+        /** Bentuk ternormalisasi untuk pencarian, dihitung sekali
+         *  saat item dibuat, bukan tiap ketikan untuk semua item. */
+        final String normalizedLabel;
+        final String normalizedPackage;
 
-        Item(String label, String packageName, Drawable icon) {
+        Item(String label, String packageName, Drawable icon,
+             Bitmap iconBitmap) {
             this.label = label;
             this.packageName = packageName;
             this.icon = icon;
+            this.iconBitmap = iconBitmap;
+            this.normalizedLabel = normalize(label);
+            this.normalizedPackage = normalize(packageName);
         }
     }
 
@@ -236,6 +249,7 @@ public class PickerActivity extends Activity {
                 ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
 
         listView.setOnItemClickListener((parent, view, position, id) -> {
+            if (position < 0 || position >= shown.size()) return;
             Item item = shown.get(position);
             // Aplikasi yang sudah ada clone-nya tetap boleh dipilih:
             // clone berikutnya dibuat di ruang berikutnya.
@@ -277,11 +291,10 @@ public class PickerActivity extends Activity {
         String[] words = query.isEmpty() ? new String[0] : query.split("\\s+");
         shown.clear();
         for (Item item : candidates) {
-            String label = normalize(item.label);
-            String pkg = normalize(item.packageName);
             boolean match = true;
             for (String word : words) {
-                if (!label.contains(word) && !pkg.contains(word)) {
+                if (!item.normalizedLabel.contains(word)
+                        && !item.normalizedPackage.contains(word)) {
                     match = false;
                     break;
                 }
@@ -290,7 +303,7 @@ public class PickerActivity extends Activity {
         }
         adapter.notifyDataSetChanged();
         if (candidates.isEmpty()) {
-            setLoading(true);
+            if (loadingView != null) loadingView.setVisibility(View.VISIBLE);
             statusView.setText("Memuat aplikasi terpasang…");
         } else if (shown.isEmpty()) {
             statusView.setText("Tidak ada aplikasi yang cocok dengan pencarian.");
@@ -307,18 +320,39 @@ public class PickerActivity extends Activity {
                 .toLowerCase(java.util.Locale.ROOT);
     }
 
+    private Bitmap renderIcon(Drawable icon) {
+        if (icon == null) return null;
+        try {
+            int size = dp(48);
+            Bitmap bitmap = Bitmap.createBitmap(
+                    size, size, Bitmap.Config.ARGB_8888);
+            Drawable copy = icon.getConstantState() != null
+                    ? icon.getConstantState().newDrawable() : icon;
+            copy.setBounds(0, 0, size, size);
+            copy.draw(new Canvas(bitmap));
+            return bitmap;
+        } catch (Throwable e) {
+            return null;
+        }
+    }
+
     private Item itemFor(PackageManager pm, ApplicationInfo info) {
-        Item cached = ITEM_CACHE.get(info.packageName);
+        Item cached;
+        synchronized (PickerActivity.class) {
+            cached = ITEM_CACHE.get(info.packageName);
+        }
         if (cached != null) return cached;
         CharSequence label = pm.getApplicationLabel(info);
         if (label == null || label.toString().equals(info.packageName)) {
             label = info.loadLabel(pm);
         }
+        Drawable icon = info.loadIcon(pm);
         Item item = new Item(
                 label != null ? label.toString() : info.packageName,
-                info.packageName,
-                info.loadIcon(pm));
-        ITEM_CACHE.put(info.packageName, item);
+                info.packageName, icon, renderIcon(icon));
+        synchronized (PickerActivity.class) {
+            ITEM_CACHE.put(info.packageName, item);
+        }
         return item;
     }
 
@@ -330,16 +364,22 @@ public class PickerActivity extends Activity {
     }
 
     private void loadCandidates() {
+        if (loading || isFinishing() || isDestroyed()
+                || executor.isShutdown()) return;
         retryButton.setVisibility(View.GONE);
         setLoading(true);
         statusView.setText("Memuat aplikasi terpasang…");
+        try {
         executor.execute(() -> {
             try {
                 List<Item> result;
                 long now = System.currentTimeMillis();
-                if (candidatesCache != null && now - candidatesCacheTime < 5 * 60 * 1000) {
-                    result = candidatesCache;
-                } else {
+                synchronized (PickerActivity.class) {
+                    result = candidatesCache != null
+                            && now - candidatesCacheTime < 5 * 60 * 1000
+                            ? candidatesCache : null;
+                }
+                if (result == null) {
                     PackageManager pm = getPackageManager();
                     List<ApplicationInfo> all = pm.getInstalledApplications(0);
                     result = new ArrayList<>();
@@ -350,8 +390,10 @@ public class PickerActivity extends Activity {
                     }
                     Collections.sort(result,
                             (a, b) -> a.label.compareToIgnoreCase(b.label));
-                    candidatesCache = result;
-                    candidatesCacheTime = now;
+                    synchronized (PickerActivity.class) {
+                        candidatesCache = result;
+                        candidatesCacheTime = now;
+                    }
                 }
                 final List<Item> loaded = result;
                 main.post(() -> {
@@ -374,6 +416,12 @@ public class PickerActivity extends Activity {
                 });
             }
         });
+        } catch (Throwable e) {
+            setLoading(false);
+            statusView.setText("Gagal memuat aplikasi: "
+                    + e.getClass().getSimpleName());
+            retryButton.setVisibility(View.VISIBLE);
+        }
     }
 
     private class ItemAdapter extends ArrayAdapter<Item> {
@@ -424,8 +472,13 @@ public class PickerActivity extends Activity {
                 holder = (Holder) convertView.getTag();
             }
 
+            if (item == null) return convertView;
             Integer count = cloned.get(item.packageName);
-            holder.icon.setImageDrawable(item.icon);
+            if (item.iconBitmap != null) {
+                holder.icon.setImageBitmap(item.iconBitmap);
+            } else {
+                holder.icon.setImageDrawable(item.icon);
+            }
             holder.icon.setContentDescription(item.label);
             holder.label.setText(count == null ? item.label
                     : item.label + " (sudah ada " + count + " clone)");

@@ -55,7 +55,10 @@ public class MainActivity extends Activity {
     private final Handler main = new Handler(Looper.getMainLooper());
 
     /** Cache label+icon per package agar daftar tidak dimuat ulang tiap refresh. */
-    private static final Map<String, CloneItem> ITEM_CACHE = new HashMap<>();
+    // Diakses thread latar (refresh) dan thread utama (cachedIcon):
+    // ConcurrentHashMap agar tidak rusak oleh akses bersamaan.
+    private static final Map<String, CloneItem> ITEM_CACHE =
+            new java.util.concurrent.ConcurrentHashMap<>();
     private static final int REQUEST_PICK = 7;
 
     private Theme theme;
@@ -488,6 +491,10 @@ public class MainActivity extends Activity {
     }
 
     private void setLoading(boolean loading, String message) {
+        // buildUi bisa gagal dan layar error tampil: view daftar
+        // tidak ada, setLoading tidak boleh ikut crash.
+        if (progressView == null || addButton == null
+                || statusView == null) return;
         progressView.setVisibility(loading ? View.VISIBLE : View.GONE);
         addButton.setEnabled(!loading);
         if (centerLoading != null && listView != null) {
@@ -507,10 +514,11 @@ public class MainActivity extends Activity {
         return item != null ? item.icon : null;
     }
 
-    /** Nama custom clone per ruang, tersimpan lokal. */
-    private String customName(String packageName, int room) {
-        return getSharedPreferences("clone_names", MODE_PRIVATE)
-                .getString(room + "|" + packageName, null);
+    /** Nama custom clone per ruang, tersimpan lokal. Dibaca sekali
+     *  per refresh sebagai satu map, bukan getSharedPreferences
+     *  berulang untuk tiap clone. */
+    private Map<String, ?> customNames() {
+        return getSharedPreferences("clone_names", MODE_PRIVATE).getAll();
     }
 
     private void saveCustomName(CloneItem item, String name) {
@@ -529,7 +537,8 @@ public class MainActivity extends Activity {
     }
 
     private CloneItem itemFor(PackageManager pm, ApplicationInfo info,
-                              int room, boolean googleService) {
+                              int room, boolean googleService,
+                              Map<String, ?> customNames) {
         CloneItem cached = ITEM_CACHE.get(info.packageName);
         String baseLabel;
         Drawable icon;
@@ -543,8 +552,10 @@ public class MainActivity extends Activity {
             ITEM_CACHE.put(info.packageName, new CloneItem(
                     baseLabel, info.packageName, icon, 1, googleService, false));
         }
-        String custom = googleService ? null
-                : customName(info.packageName, room);
+        Object customValue = googleService ? null
+                : customNames.get(room + "|" + info.packageName);
+        String custom = customValue instanceof String
+                ? (String) customValue : null;
         CloneItem item = new CloneItem(
                 custom != null ? custom : baseLabel,
                 info.packageName, icon, room, googleService, false);
@@ -577,6 +588,11 @@ public class MainActivity extends Activity {
     }
 
     private boolean refreshing;
+    /** Refresh yang diminta saat refresh lain berjalan: dijalankan
+     *  sesudahnya, bukan dibuang (daftar bisa basi sesudah
+     *  install/hapus clone atau kembali dari Pengaturan). */
+    private boolean refreshPending;
+    private boolean refreshPendingPull;
     private String lastListSignature = "";
 
     private void refreshClones() {
@@ -588,7 +604,11 @@ public class MainActivity extends Activity {
         // Gabungkan refresh yang tumpang tindih (callback service,
         // onResume, tarik-ke-bawah): notifyDataSetChanged berulang
         // di tengah scroll membuat daftar berkedip.
-        if (refreshing) return;
+        if (refreshing) {
+            refreshPending = true;
+            refreshPendingPull = refreshPendingPull || pullRefresh;
+            return;
+        }
         refreshing = true;
         final long refreshStartedAt = android.os.SystemClock.uptimeMillis();
         if (pullRefresh) {
@@ -614,13 +634,14 @@ public class MainActivity extends Activity {
                     List<CloneItem> userClones = new ArrayList<>();
                     List<CloneItem> googleClones = new ArrayList<>();
                     PackageManager pm = getPackageManager();
+                    Map<String, ?> customNames = customNames();
                     for (int room : Rooms.existingRooms()) {
                         for (ApplicationInfo info : Rooms.installedInRoom(room)) {
                             if (info.packageName.equals(getPackageName())) continue;
                             boolean google =
                                     GmsCore.isGoogleAppOrService(info.packageName);
                             (google ? googleClones : userClones)
-                                    .add(itemFor(pm, info, room, google));
+                                    .add(itemFor(pm, info, room, google, customNames));
                         }
                     }
                     Collections.sort(userClones, (a, b) -> {
@@ -673,6 +694,10 @@ public class MainActivity extends Activity {
                     final String signature = sig.toString();
                     Runnable finish = () -> {
                         refreshing = false;
+                        boolean again = refreshPending;
+                        boolean againPull = refreshPendingPull;
+                        refreshPending = false;
+                        refreshPendingPull = false;
                         if (isFinishing() || isDestroyed()) return;
                         // Isi sama: jangan gambar ulang daftar, itu
                         // yang membuat teks berbayang saat digeser.
@@ -685,6 +710,7 @@ public class MainActivity extends Activity {
                         setLoading(false, userCount == 0
                                 ? "Belum ada clone. Ketuk Tambah clone untuk mulai."
                                 : userCount + " clone.");
+                        if (again) refreshClones(againPull);
                     };
                     long elapsed = android.os.SystemClock.uptimeMillis()
                             - refreshStartedAt;
@@ -696,8 +722,12 @@ public class MainActivity extends Activity {
                 } catch (Throwable e) {
                     main.post(() -> {
                         refreshing = false;
+                        boolean again = refreshPending;
+                        refreshPending = false;
+                        refreshPendingPull = false;
                         setLoading(false,
                                 "Gagal memuat daftar clone: " + describe(e));
+                        if (again) refreshClones();
                     });
                 }
             });
@@ -761,7 +791,9 @@ public class MainActivity extends Activity {
     }
 
     private void installClone(CloneItem item) {
+        if (isFinishing() || isDestroyed() || executor.isShutdown()) return;
         setLoading(true, "Meng-clone " + item.label + "…");
+        try {
         executor.execute(() -> {
             try {
                 Rooms.ensureRoom(item.room);
@@ -783,6 +815,10 @@ public class MainActivity extends Activity {
                         "Gagal meng-clone " + item.label + ": " + describe(e)));
             }
         });
+        } catch (Throwable e) {
+            setLoading(false, "Gagal meng-clone " + item.label
+                    + ": " + describe(e));
+        }
     }
 
     @Override
@@ -881,7 +917,9 @@ public class MainActivity extends Activity {
     }
 
     private void deleteClone(CloneItem item) {
+        if (isFinishing() || isDestroyed() || executor.isShutdown()) return;
         setLoading(true, "Menghapus clone " + item.label + "…");
+        try {
         executor.execute(() -> {
             try {
                 BlackBoxCore.get().uninstallPackageAsUser(
@@ -899,6 +937,9 @@ public class MainActivity extends Activity {
                         "Gagal menghapus clone: " + describe(e)));
             }
         });
+        } catch (Throwable e) {
+            setLoading(false, "Gagal menghapus clone: " + describe(e));
+        }
     }
 
     /** Nama kelas exception + rantai cause, agar error di layar memberi bukti. */
@@ -1035,6 +1076,7 @@ public class MainActivity extends Activity {
             }
 
             holder.item = item;
+            if (item == null) return convertView;
             if (item.iconBitmap != null) {
                 holder.icon.setImageBitmap(item.iconBitmap);
             } else {

@@ -382,15 +382,34 @@ public class SettingsActivity extends Activity {
         }
     }
 
+    /** Jalankan di latar belakang; activity yang sudah hancur
+     *  tidak boleh crash karena executor sudah dimatikan. */
+    private boolean submit(Runnable task) {
+        if (isFinishing() || isDestroyed() || executor.isShutdown()) {
+            return false;
+        }
+        try {
+            executor.execute(task);
+            return true;
+        } catch (Throwable e) {
+            return false;
+        }
+    }
+
     private void refreshGmsStatus() {
-        executor.execute(() -> {
+        submit(() -> {
             List<Integer> relevant = new ArrayList<>();
             List<Integer> installed = new ArrayList<>();
             String error = null;
             try {
                 for (int room : Rooms.existingRooms()) {
-                    boolean hasClone = Rooms.hasUserClone(room, getPackageName());
-                    boolean hasGms = Rooms.gmsInstalled(room);
+                    // Satu pindai per ruang untuk dua cek; dulu
+                    // installedInRoom dipanggil dua kali per ruang.
+                    java.util.List<android.content.pm.ApplicationInfo>
+                            installed = Rooms.installedInRoom(room);
+                    boolean hasClone = Rooms.hasUserClone(
+                            installed, getPackageName());
+                    boolean hasGms = Rooms.gmsInstalled(room, installed);
                     if (hasClone || hasGms) relevant.add(room);
                     if (hasGms) installed.add(room);
                 }
@@ -559,7 +578,7 @@ public class SettingsActivity extends Activity {
     private void installGmsRooms(List<Integer> rooms) {
         setGmsBusy(true, "Memasang…", "Memasang ke ruang "
                 + Rooms.formatRooms(rooms) + "…");
-        executor.execute(() -> {
+        if (!submit(() -> {
             List<Integer> done = new ArrayList<>();
             List<String> failures = new ArrayList<>();
             for (int room : rooms) {
@@ -599,7 +618,9 @@ public class SettingsActivity extends Activity {
                 // Realtime: status ruang langsung diperbarui.
                 refreshGmsStatus();
             });
-        });
+        })) {
+            setGmsBusy(false, null, null);
+        }
     }
 
     private void confirmUninstallGms(List<Integer> rooms) {
@@ -616,7 +637,7 @@ public class SettingsActivity extends Activity {
     private void uninstallGmsRooms(List<Integer> rooms) {
         setGmsBusy(true, "Menghapus…", "Menghapus dari ruang "
                 + Rooms.formatRooms(rooms) + "…");
-        executor.execute(() -> {
+        if (!submit(() -> {
             List<Integer> done = new ArrayList<>();
             List<String> failures = new ArrayList<>();
             for (int room : rooms) {
@@ -653,7 +674,9 @@ public class SettingsActivity extends Activity {
                 // Realtime: status ruang langsung diperbarui.
                 refreshGmsStatus();
             });
-        });
+        })) {
+            setGmsBusy(false, null, null);
+        }
     }
 
 

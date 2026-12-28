@@ -62,7 +62,13 @@ final class Rooms {
     }
 
     static boolean hasUserClone(int room, String hostPackage) {
-        for (ApplicationInfo info : installedInRoom(room)) {
+        return hasUserClone(installedInRoom(room), hostPackage);
+    }
+
+    /** Dari daftar yang sudah dipindai, tanpa pindai ulang. */
+    static boolean hasUserClone(List<ApplicationInfo> installed,
+                                String hostPackage) {
+        for (ApplicationInfo info : installed) {
             if (info.packageName.equals(hostPackage)) continue;
             if (!GmsCore.isGoogleAppOrService(info.packageName)) return true;
         }
@@ -71,11 +77,20 @@ final class Rooms {
 
     /** Layanan Google Play terpasang di ruang ini atau tidak. */
     static boolean gmsInstalled(int room) {
+        return gmsInstalled(room, null);
+    }
+
+    /** installed boleh null (dipindai di sini) atau daftar yang
+     *  sudah dipindai pemanggil, agar satu ruang cukup dipindai
+     *  sekali untuk cek clone pengguna dan layanan Google. */
+    static boolean gmsInstalled(int room,
+                                List<ApplicationInfo> installed) {
         try {
             if (BlackBoxCore.get().isInstallGms(engineUserId(room))) return true;
         } catch (Throwable ignored) {
         }
-        for (ApplicationInfo info : installedInRoom(room)) {
+        if (installed == null) installed = installedInRoom(room);
+        for (ApplicationInfo info : installed) {
             if ("com.google.android.gms".equals(info.packageName)
                     || "com.android.vending".equals(info.packageName)) {
                 return true;
