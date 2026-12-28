@@ -20,6 +20,8 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.ArrayAdapter;
 import android.widget.Button;
+import android.widget.EditText;
+import android.widget.FrameLayout;
 import android.widget.ImageButton;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
@@ -63,6 +65,10 @@ public class MainActivity extends Activity {
 
     private TextView statusView;
     private ProgressBar progressView;
+    /** Animasi loading besar di tengah area isi saat pertama masuk. */
+    private LinearLayout centerLoading;
+    /** True sampai daftar clone pertama selesai dimuat. */
+    private boolean initialLoad = true;
     private ListView listView;
     private CloneAdapter adapter;
     private Button addButton;
@@ -76,6 +82,8 @@ public class MainActivity extends Activity {
     private static class CloneItem {
         /** Nama dasar aplikasi, tanpa angka ruang. */
         final String baseLabel;
+        /** Nama asli aplikasi bila label adalah nama custom. */
+        String baseLabelOverride;
         /** Nama tampil: nama asli aplikasi, tanpa angka ruang. */
         final String label;
         /** Icon sudah dirender 48dp sekali, agar scroll tidak menggambar
@@ -103,6 +111,10 @@ public class MainActivity extends Activity {
             this.room = room;
             this.googleService = googleService;
             this.header = header;
+        }
+
+        String originalLabel() {
+            return baseLabelOverride != null ? baseLabelOverride : baseLabel;
         }
     }
 
@@ -244,7 +256,7 @@ public class MainActivity extends Activity {
                 ViewGroup.LayoutParams.MATCH_PARENT, dp(48)));
 
         TextView subtitle = new TextView(this);
-        subtitle.setText("Clone aplikasi di ruang terpisah. Ketuk untuk membuka, tekan lama untuk menghapus.");
+        subtitle.setText("Clone aplikasi di ruang terpisah. Ketuk untuk membuka, tekan lama untuk edit nama atau menghapus.");
         subtitle.setTextSize(14);
         subtitle.setTextColor(theme.onSurfaceVariant);
         subtitle.setLineSpacing(0, 1.3f);
@@ -322,7 +334,35 @@ public class MainActivity extends Activity {
         listView.setOverScrollMode(View.OVER_SCROLL_NEVER);
         adapter = new CloneAdapter(clones, true);
         listView.setAdapter(adapter);
-        root.addView(listView, new LinearLayout.LayoutParams(
+        // Area isi: daftar card + animasi loading di tengahnya.
+        // Saat pertama masuk card disembunyikan dan animasi tampil
+        // di tengah area isi sampai semua aset termuat; tombol
+        // judul, titik tiga, dan Tambah clone tetap tampil.
+        FrameLayout content = new FrameLayout(this);
+        content.addView(listView, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT));
+        centerLoading = new LinearLayout(this);
+        centerLoading.setOrientation(LinearLayout.VERTICAL);
+        centerLoading.setGravity(Gravity.CENTER);
+        ProgressBar centerProgress = new ProgressBar(this);
+        centerProgress.setIndeterminate(true);
+        centerProgress.setIndeterminateTintList(
+                android.content.res.ColorStateList.valueOf(theme.primary));
+        centerProgress.setContentDescription("Memuat daftar clone");
+        centerLoading.addView(centerProgress,
+                new LinearLayout.LayoutParams(dp(48), dp(48)));
+        TextView centerText = new TextView(this);
+        centerText.setText("Memuat daftar clone…");
+        centerText.setTextSize(14);
+        centerText.setTextColor(theme.onSurfaceVariant);
+        centerText.setGravity(Gravity.CENTER);
+        centerText.setPadding(0, dp(16), 0, 0);
+        centerLoading.addView(centerText);
+        content.addView(centerLoading, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT));
+        root.addView(content, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
 
         addButton = new Button(this);
@@ -450,6 +490,12 @@ public class MainActivity extends Activity {
     private void setLoading(boolean loading, String message) {
         progressView.setVisibility(loading ? View.VISIBLE : View.GONE);
         addButton.setEnabled(!loading);
+        if (centerLoading != null && listView != null) {
+            boolean showCenter = loading && initialLoad;
+            centerLoading.setVisibility(showCenter ? View.VISIBLE : View.GONE);
+            listView.setVisibility(showCenter ? View.INVISIBLE : View.VISIBLE);
+            if (!loading) initialLoad = false;
+        }
         if (message != null) {
             statusView.setText(message);
         }
@@ -459,6 +505,27 @@ public class MainActivity extends Activity {
     static Drawable cachedIcon(String packageName) {
         CloneItem item = ITEM_CACHE.get(packageName);
         return item != null ? item.icon : null;
+    }
+
+    /** Nama custom clone per ruang, tersimpan lokal. */
+    private String customName(String packageName, int room) {
+        return getSharedPreferences("clone_names", MODE_PRIVATE)
+                .getString(room + "|" + packageName, null);
+    }
+
+    private void saveCustomName(CloneItem item, String name) {
+        android.content.SharedPreferences.Editor editor =
+                getSharedPreferences("clone_names", MODE_PRIVATE).edit();
+        if (name == null || name.trim().isEmpty()
+                || name.trim().equals(item.baseLabel)) {
+            editor.remove(item.room + "|" + item.packageName);
+        } else {
+            editor.putString(item.room + "|" + item.packageName,
+                    name.trim());
+        }
+        editor.apply();
+        lastListSignature = "";
+        refreshClones();
     }
 
     private CloneItem itemFor(PackageManager pm, ApplicationInfo info,
@@ -476,8 +543,13 @@ public class MainActivity extends Activity {
             ITEM_CACHE.put(info.packageName, new CloneItem(
                     baseLabel, info.packageName, icon, 1, googleService, false));
         }
-        CloneItem item = new CloneItem(baseLabel, info.packageName, icon,
-                room, googleService, false);
+        String custom = googleService ? null
+                : customName(info.packageName, room);
+        CloneItem item = new CloneItem(
+                custom != null ? custom : baseLabel,
+                info.packageName, icon, room, googleService, false);
+        // baseLabel tetap nama asli untuk edit nama dan urutan.
+        item.baseLabelOverride = baseLabel;
         item.iconBitmap = cached != null && cached.iconBitmap != null
                 ? cached.iconBitmap : renderIcon(icon);
         CloneItem cacheEntry = ITEM_CACHE.get(info.packageName);
@@ -552,7 +624,7 @@ public class MainActivity extends Activity {
                         }
                     }
                     Collections.sort(userClones, (a, b) -> {
-                        int byLabel = a.baseLabel.compareToIgnoreCase(b.baseLabel);
+                        int byLabel = a.originalLabel().compareToIgnoreCase(b.originalLabel());
                         return byLabel != 0 ? byLabel
                                 : Integer.compare(a.room, b.room);
                     });
@@ -754,6 +826,50 @@ public class MainActivity extends Activity {
         }
     }
 
+    /** Tekan lama kartu: pilihan Edit nama / Hapus, Material 3. */
+    private void showCloneOptions(CloneItem item) {
+        M3.options(this, theme, item.label,
+                new String[]{"Edit nama", "Hapus"}, 1, index -> {
+                    if (index == 0) {
+                        editCloneName(item);
+                    } else {
+                        confirmDelete(item);
+                    }
+                });
+    }
+
+    /** Edit nama custom clone; kosong kembali ke nama asli. */
+    private void editCloneName(CloneItem item) {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.addView(M3.body(this, theme,
+                "Nama tampil clone ini di ruang " + item.room
+                        + ". Kosongkan untuk kembali ke nama asli ("
+                        + item.originalLabel() + ")."));
+        EditText input = new EditText(this);
+        input.setText(item.label);
+        input.setSelection(input.getText().length());
+        input.setSingleLine(true);
+        input.setTextSize(16);
+        input.setTextColor(theme.onSurface);
+        input.setHint(item.originalLabel());
+        input.setHintTextColor(theme.onSurfaceVariant);
+        GradientDrawable inputBg = new GradientDrawable();
+        inputBg.setColor(theme.background);
+        inputBg.setCornerRadius(dp(16));
+        inputBg.setStroke(Math.max(1, dp(1)), theme.outline);
+        input.setBackground(inputBg);
+        input.setPadding(dp(16), dp(14), dp(16), dp(14));
+        input.setContentDescription("Nama clone");
+        LinearLayout.LayoutParams inputParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT);
+        inputParams.topMargin = dp(16);
+        box.addView(input, inputParams);
+        M3.dialog(this, theme, "Edit nama", box, "Simpan", null,
+                () -> saveCustomName(item, input.getText().toString()));
+    }
+
     private void confirmDelete(CloneItem item) {
         // Dialog Material 3 yang sama dengan popup ruang di
         // Pengaturan, bukan dialog gaya lama.
@@ -770,6 +886,9 @@ public class MainActivity extends Activity {
             try {
                 BlackBoxCore.get().uninstallPackageAsUser(
                         item.packageName, Rooms.engineUserId(item.room));
+                getSharedPreferences("clone_names", MODE_PRIVATE).edit()
+                        .remove(item.room + "|" + item.packageName)
+                        .apply();
                 main.post(() -> {
                     if (isFinishing() || isDestroyed()) return;
                     toast("Clone " + item.label + " dihapus.");
@@ -900,7 +1019,7 @@ public class MainActivity extends Activity {
                     row.setOnLongClickListener(v -> {
                         if (holder.item != null
                                 && !holder.item.googleService) {
-                            confirmDelete(holder.item);
+                            showCloneOptions(holder.item);
                             return true;
                         }
                         return false;

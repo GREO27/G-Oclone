@@ -28,6 +28,3 @@ keystore.properties
 *.jks
 *.keystore
 KEYSTORE-PASSWORD.txt
-
-# Asset MicroG diunduh CI dari rilis resmi terpin hash
-/app/src/main/assets/microg/

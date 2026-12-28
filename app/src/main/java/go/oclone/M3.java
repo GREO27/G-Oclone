@@ -165,6 +165,75 @@ final class M3 {
         return button;
     }
 
+
+    /**
+     * Dialog pilihan Material 3: tiap pilihan baris 56dp membulat,
+     * ketuk langsung menjalankan aksinya. Pilihan berbahaya
+     * (dangerIndex) berwarna error.
+     */
+    static void options(Activity activity, Theme theme, String title,
+                        String[] labels, int dangerIndex,
+                        java.util.function.IntConsumer onPick) {
+        LinearLayout root = new LinearLayout(activity);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setPadding(dp(activity, 24), dp(activity, 24),
+                dp(activity, 24), dp(activity, 16));
+        GradientDrawable surface = new GradientDrawable();
+        surface.setColor(theme.surfaceContainer);
+        surface.setCornerRadius(dp(activity, 28));
+        root.setBackground(surface);
+        TextView titleView = new TextView(activity);
+        titleView.setText(title);
+        titleView.setTextSize(24);
+        titleView.setTextColor(theme.onSurface);
+        root.addView(titleView);
+        AlertDialog dialog = new AlertDialog.Builder(activity)
+                .setView(root).create();
+        for (int i = 0; i < labels.length; i++) {
+            final int index = i;
+            TextView row = new TextView(activity);
+            row.setText(labels[i]);
+            row.setTextSize(16);
+            row.setTextColor(i == dangerIndex ? theme.error : theme.onSurface);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            row.setPadding(dp(activity, 16), 0, dp(activity, 16), 0);
+            row.setContentDescription(labels[i]);
+            GradientDrawable rowBg = new GradientDrawable();
+            rowBg.setColor(theme.background);
+            rowBg.setCornerRadius(dp(activity, 16));
+            row.setBackground(rowBg);
+            row.setOnClickListener(v -> {
+                dialog.dismiss();
+                onPick.accept(index);
+            });
+            LinearLayout.LayoutParams rowParams = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, dp(activity, 56));
+            rowParams.topMargin = dp(activity, 12);
+            root.addView(row, rowParams);
+        }
+        LinearLayout actions = new LinearLayout(activity);
+        actions.setOrientation(LinearLayout.HORIZONTAL);
+        actions.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
+        LinearLayout.LayoutParams actionsParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT);
+        actionsParams.topMargin = dp(activity, 16);
+        root.addView(actions, actionsParams);
+        Button cancel = actionButton(activity, theme, "Batal");
+        cancel.setOnClickListener(v -> dialog.dismiss());
+        actions.addView(cancel);
+        dialog.show();
+        if (dialog.getWindow() != null) {
+            dialog.getWindow().setBackgroundDrawable(
+                    new ColorDrawable(Color.TRANSPARENT));
+            int width = Math.min(dp(activity, 420),
+                    activity.getResources().getDisplayMetrics().widthPixels
+                            - dp(activity, 48));
+            dialog.getWindow().setLayout(width,
+                    ViewGroup.LayoutParams.WRAP_CONTENT);
+        }
+    }
+
     private static TextView currentSnackbar;
 
     /**

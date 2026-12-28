@@ -18,6 +18,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Button;
 import android.widget.CheckBox;
+import android.widget.ImageButton;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.RadioButton;
@@ -55,12 +56,6 @@ public class SettingsActivity extends Activity {
     /** Ruang yang sudah terpasang layanan Google Play, urut menaik. */
     private List<Integer> gmsRooms = new ArrayList<>();
     private boolean gmsBusy;
-    private TextView microgStatus;
-    private Button microgButton;
-    private ProgressBar microgProgress;
-    /** Ruang yang sudah terpasang MicroG, urut menaik. */
-    private List<Integer> microgRooms = new ArrayList<>();
-    private boolean microgBusy;
 
     private int dp(int value) {
         return (int) TypedValue.applyDimension(
@@ -155,12 +150,31 @@ public class SettingsActivity extends Activity {
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT));
 
+        // Bar atas: judul kiri, tombol kembali kanan atas dengan
+        // posisi dan bentuk sama seperti ikon titik tiga halaman
+        // utama (pill 48dp).
+        LinearLayout appBar = new LinearLayout(this);
+        appBar.setOrientation(LinearLayout.HORIZONTAL);
+        appBar.setGravity(Gravity.CENTER_VERTICAL);
         TextView title = new TextView(this);
         title.setText("Pengaturan");
         title.setTextSize(24);
         title.setTypeface(Typeface.DEFAULT_BOLD);
         title.setTextColor(theme.onSurface);
-        addToRoot(root, title);
+        appBar.addView(title, new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        ImageButton back = new ImageButton(this);
+        back.setImageResource(R.drawable.ic_arrow_back);
+        back.setColorFilter(theme.onSurface);
+        GradientDrawable backBg = new GradientDrawable();
+        backBg.setColor(theme.surfaceContainer);
+        backBg.setCornerRadius(dp(24));
+        back.setBackground(backBg);
+        back.setContentDescription("Kembali");
+        back.setOnClickListener(v -> finish());
+        appBar.addView(back, new LinearLayout.LayoutParams(dp(48), dp(48)));
+        root.addView(appBar, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(48)));
 
         // --- Tema ---
         addToRoot(root, sectionTitle("Tema"));
@@ -226,51 +240,6 @@ public class SettingsActivity extends Activity {
         gmsHint.setPadding(0, dp(4), 0, 0);
         addToRoot(root, gmsHint);
 
-        // --- MicroG ---
-        addToRoot(root, sectionTitle("MicroG"));
-        addToRoot(root, body("Pengganti ringan Layanan Google Play, "
-                + "terbundel di aplikasi ini. Login akun Google dan "
-                + "notifikasi perlu diuji di aplikasi clone. Play "
-                + "Store-nya berupa FakeStore, tidak bisa mengunduh "
-                + "aplikasi. Satu ruang hanya bisa berisi Layanan "
-                + "Google Play asli atau MicroG, tidak keduanya."));
-
-        LinearLayout microgRow = new LinearLayout(this);
-        microgRow.setOrientation(LinearLayout.HORIZONTAL);
-        microgRow.setGravity(Gravity.CENTER_VERTICAL);
-        microgButton = gmsButton();
-        microgButton.setText("Pasang MicroG");
-        microgButton.setEnabled(false);
-        microgButton.setOnClickListener(v -> {
-            if (!microgBusy) onInstallMicrogClicked();
-        });
-        microgButton.setOnLongClickListener(v -> {
-            if (microgBusy) return false;
-            onUninstallMicrogLongPressed();
-            return true;
-        });
-        microgRow.addView(microgButton, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, dp(48)));
-        microgProgress = Theme.loadingIndicator(this, theme.primary);
-        microgProgress.setVisibility(View.GONE);
-        LinearLayout.LayoutParams microgProgressParams =
-                new LinearLayout.LayoutParams(dp(32), dp(32));
-        microgProgressParams.leftMargin = dp(12);
-        microgRow.addView(microgProgress, microgProgressParams);
-        LinearLayout.LayoutParams microgRowParams =
-                new LinearLayout.LayoutParams(
-                        ViewGroup.LayoutParams.MATCH_PARENT, dp(48));
-        microgRowParams.topMargin = dp(12);
-        root.addView(microgRow, microgRowParams);
-
-        microgStatus = body("Status: memeriksa…");
-        microgStatus.setPadding(0, dp(8), 0, 0);
-        addToRoot(root, microgStatus);
-        TextView microgHint = body("Tekan lama tombol untuk mencopot "
-                + "MicroG (aplikasi clone tetap aman).");
-        microgHint.setPadding(0, dp(4), 0, 0);
-        addToRoot(root, microgHint);
-
         // --- Tentang ---
         addToRoot(root, sectionTitle("Tentang"));
         TextView about = body("G'Oclone \u2022 Versi " + appVersion() + "\n\n"
@@ -291,18 +260,7 @@ public class SettingsActivity extends Activity {
     private List<Integer> roomsWithoutGms() {
         List<Integer> rooms = new ArrayList<>();
         for (int room : relevantRooms) {
-            if (!gmsRooms.contains(room)
-                    && !microgRooms.contains(room)) rooms.add(room);
-        }
-        return rooms;
-    }
-
-    /** Ruang relevan yang bisa dipasang MicroG (tanpa layanan asli). */
-    private List<Integer> roomsWithoutMicrog() {
-        List<Integer> rooms = new ArrayList<>();
-        for (int room : relevantRooms) {
-            if (!microgRooms.contains(room)
-                    && !gmsRooms.contains(room)) rooms.add(room);
+            if (!gmsRooms.contains(room)) rooms.add(room);
         }
         return rooms;
     }
@@ -329,16 +287,13 @@ public class SettingsActivity extends Activity {
         executor.execute(() -> {
             List<Integer> relevant = new ArrayList<>();
             List<Integer> installed = new ArrayList<>();
-            List<Integer> microg = new ArrayList<>();
             String error = null;
             try {
                 for (int room : Rooms.existingRooms()) {
                     boolean hasClone = Rooms.hasUserClone(room, getPackageName());
-                    boolean hasMicrog = MicroG.installedInRoom(this, room);
-                    boolean hasGms = Rooms.gmsInstalled(room) && !hasMicrog;
-                    if (hasClone || hasGms || hasMicrog) relevant.add(room);
+                    boolean hasGms = Rooms.gmsInstalled(room);
+                    if (hasClone || hasGms) relevant.add(room);
                     if (hasGms) installed.add(room);
-                    if (hasMicrog) microg.add(room);
                 }
                 if (relevant.isEmpty()) relevant.add(1);
             } catch (Throwable e) {
@@ -347,20 +302,15 @@ public class SettingsActivity extends Activity {
             }
             final String failure = error;
             main.post(() -> {
-                if (isFinishing() || isDestroyed() || gmsBusy
-                        || microgBusy) return;
+                if (isFinishing() || isDestroyed() || gmsBusy) return;
                 if (failure != null) {
                     gmsStatus.setText("Status tidak bisa dicek: " + failure);
                     gmsButton.setEnabled(true);
-                    microgStatus.setText("Status tidak bisa dicek: " + failure);
-                    microgButton.setEnabled(true);
                     return;
                 }
                 relevantRooms = relevant;
                 gmsRooms = installed;
-                microgRooms = microg;
                 applyGmsState();
-                applyMicrogState();
             });
         });
     }
@@ -409,12 +359,10 @@ public class SettingsActivity extends Activity {
         List<CheckBox> checks = new ArrayList<>();
         for (int room : relevantRooms) {
             boolean installed = gmsRooms.contains(room);
-            boolean microg = microgRooms.contains(room);
             CheckBox check = roomCheckBox(room,
-                    installed ? " (sudah terpasang)"
-                            : microg ? " (ada MicroG, copot dulu)" : "");
+                    installed ? " (sudah terpasang)" : "");
             check.setChecked(installed);
-            check.setEnabled(!installed && !microg);
+            check.setEnabled(!installed);
             checks.add(check);
             box.addView(check);
         }
@@ -609,214 +557,6 @@ public class SettingsActivity extends Activity {
         });
     }
 
-
-    // --- MicroG ---
-
-    private void applyMicrogState() {
-        if (microgRooms.isEmpty()) {
-            microgStatus.setText("Status: Belum terpasang.");
-        } else {
-            microgStatus.setText("Status: Terpasang di ruang "
-                    + Rooms.formatRooms(microgRooms) + ".");
-        }
-        microgButton.setEnabled(!microgBusy);
-        if (roomsWithoutMicrog().isEmpty()
-                && !microgRooms.isEmpty()) {
-            microgButton.setText("Sudah terpasang");
-        } else if (microgRooms.isEmpty()) {
-            microgButton.setText("Pasang MicroG");
-        } else {
-            microgButton.setText("Pasang ke ruang lain");
-        }
-    }
-
-    private void onInstallMicrogClicked() {
-        List<Integer> targets = roomsWithoutMicrog();
-        if (targets.isEmpty()) {
-            if (!gmsRooms.isEmpty()) {
-                toast("Ruang yang ada berisi Layanan Google Play asli. "
-                        + "Copot dulu layanan itu dari ruangnya, baru "
-                        + "MicroG bisa dipasang.");
-            } else {
-                toast("MicroG sudah terpasang di semua ruang. "
-                        + "Tekan lama untuk mencopot.");
-            }
-            return;
-        }
-        if (relevantRooms.size() <= 1) {
-            installMicrogRooms(targets);
-        } else {
-            showInstallMicrogPopup();
-        }
-    }
-
-    private void onUninstallMicrogLongPressed() {
-        if (microgRooms.isEmpty()) {
-            toast("MicroG belum terpasang di ruang mana pun.");
-            return;
-        }
-        if (microgRooms.size() == 1) {
-            confirmUninstallMicrog(microgRooms);
-        } else {
-            showUninstallMicrogPopup();
-        }
-    }
-
-    private void showInstallMicrogPopup() {
-        LinearLayout box = popupBox();
-        box.addView(body("Pilih ruang yang akan dipasang MicroG. "
-                + "Setiap ruang berdiri sendiri, jadi MicroG dipasang "
-                + "per ruang.\n\n"
-                + "Ruang setiap clone tertera pada keterangan di bawah "
-                + "nama aplikasinya di halaman utama, misalnya "
-                + "\"Ruang 1\" atau \"Ruang 2\".\n\n"
-                + "MicroG jauh lebih ringan daripada Layanan Google "
-                + "Play asli. Login akun Google dan notifikasi perlu "
-                + "diuji, dan FakeStore tidak bisa mengunduh aplikasi."));
-        List<CheckBox> checks = new ArrayList<>();
-        for (int room : relevantRooms) {
-            boolean installed = microgRooms.contains(room);
-            boolean realGms = gmsRooms.contains(room);
-            CheckBox check = roomCheckBox(room,
-                    installed ? " (sudah terpasang)"
-                            : realGms ? " (ada layanan asli, copot dulu)"
-                            : "");
-            check.setChecked(installed);
-            check.setEnabled(!installed && !realGms);
-            checks.add(check);
-            box.addView(check);
-        }
-        showMaterialDialog("Pasang MicroG di ruang mana?", box, "Pasang",
-                checks, () -> {
-                    List<Integer> selected = selectedRooms(checks);
-                    if (!selected.isEmpty()) installMicrogRooms(selected);
-                });
-    }
-
-    private void showUninstallMicrogPopup() {
-        LinearLayout box = popupBox();
-        box.addView(body("Pilih ruang yang MicroG-nya akan dicopot.\n\n"
-                + "Clone pengguna dan datanya tidak ikut terhapus. "
-                + "Aplikasi clone yang memerlukannya dapat menampilkan "
-                + "peringatan lagi."));
-        List<CheckBox> checks = new ArrayList<>();
-        for (int room : microgRooms) {
-            CheckBox check = roomCheckBox(room, "");
-            checks.add(check);
-            box.addView(check);
-        }
-        showMaterialDialog("Copot MicroG dari ruang mana?", box, "Copot",
-                checks, () -> {
-                    List<Integer> selected = selectedRooms(checks);
-                    if (!selected.isEmpty()) uninstallMicrogRooms(selected);
-                });
-    }
-
-    private void setMicrogBusy(boolean busy, String buttonText,
-                               String status) {
-        microgBusy = busy;
-        microgButton.setEnabled(!busy);
-        if (buttonText != null) microgButton.setText(buttonText);
-        microgProgress.setVisibility(busy ? View.VISIBLE : View.GONE);
-        if (status != null) microgStatus.setText(status);
-    }
-
-    private void installMicrogRooms(List<Integer> rooms) {
-        setMicrogBusy(true, "Memasang…", "Memasang MicroG ke ruang "
-                + Rooms.formatRooms(rooms) + "…");
-        executor.execute(() -> {
-            List<Integer> done = new ArrayList<>();
-            List<String> failures = new ArrayList<>();
-            for (int room : rooms) {
-                main.post(() -> {
-                    if (!isFinishing() && !isDestroyed()) {
-                        microgStatus.setText(
-                                "Memasang MicroG ke ruang " + room + "…");
-                    }
-                });
-                try {
-                    Rooms.ensureRoom(room);
-                    String error = MicroG.install(this, room);
-                    if (error == null) {
-                        done.add(room);
-                    } else {
-                        failures.add("ruang " + room + ": " + error);
-                    }
-                } catch (Throwable e) {
-                    failures.add("ruang " + room + ": "
-                            + e.getClass().getSimpleName()
-                            + (e.getMessage() != null
-                                    ? ": " + e.getMessage() : ""));
-                }
-            }
-            main.post(() -> {
-                if (isFinishing() || isDestroyed()) return;
-                setMicrogBusy(false, null, null);
-                if (!done.isEmpty()) {
-                    toast("MicroG terpasang di ruang "
-                            + Rooms.formatRooms(done)
-                            + ". Buka ulang aplikasi clone yang "
-                            + "memerlukannya.");
-                }
-                if (!failures.isEmpty()) {
-                    toast("Gagal memasang MicroG di " + failures);
-                }
-                refreshGmsStatus();
-            });
-        });
-    }
-
-    private void confirmUninstallMicrog(List<Integer> rooms) {
-        LinearLayout box = popupBox();
-        box.addView(body("MicroG akan dicopot dari ruang "
-                + Rooms.formatRooms(rooms) + ". Clone pengguna dan "
-                + "datanya tidak ikut terhapus. Aplikasi clone yang "
-                + "memerlukannya dapat menampilkan peringatan lagi."));
-        showMaterialDialog("Copot MicroG?", box, "Copot",
-                null, () -> uninstallMicrogRooms(rooms));
-    }
-
-    private void uninstallMicrogRooms(List<Integer> rooms) {
-        setMicrogBusy(true, "Mencopot…", "Mencopot MicroG dari ruang "
-                + Rooms.formatRooms(rooms) + "…");
-        executor.execute(() -> {
-            List<Integer> done = new ArrayList<>();
-            List<String> failures = new ArrayList<>();
-            for (int room : rooms) {
-                main.post(() -> {
-                    if (!isFinishing() && !isDestroyed()) {
-                        microgStatus.setText(
-                                "Mencopot MicroG dari ruang " + room + "…");
-                    }
-                });
-                try {
-                    MicroG.uninstall(room);
-                    if (MicroG.installedInRoom(this, room)) {
-                        failures.add("ruang " + room + " belum tuntas");
-                    } else {
-                        done.add(room);
-                    }
-                } catch (Throwable e) {
-                    failures.add("ruang " + room + ": "
-                            + e.getClass().getSimpleName()
-                            + (e.getMessage() != null
-                                    ? ": " + e.getMessage() : ""));
-                }
-            }
-            main.post(() -> {
-                if (isFinishing() || isDestroyed()) return;
-                setMicrogBusy(false, null, null);
-                if (!done.isEmpty()) {
-                    toast("MicroG dicopot dari ruang "
-                            + Rooms.formatRooms(done) + ".");
-                }
-                if (!failures.isEmpty()) {
-                    toast("Pencopotan MicroG belum tuntas: " + failures);
-                }
-                refreshGmsStatus();
-            });
-        });
-    }
 
     private String appVersion() {
         try {
