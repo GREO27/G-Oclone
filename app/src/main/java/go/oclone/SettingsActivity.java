@@ -119,9 +119,13 @@ public class SettingsActivity extends Activity {
 
     /** Anak root selalu MATCH_PARENT x WRAP_CONTENT, tidak melar. */
     private void addToRoot(LinearLayout root, View view) {
-        root.addView(view, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT));
+        if (view.getLayoutParams() != null) {
+            root.addView(view);
+        } else {
+            root.addView(view, new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT));
+        }
     }
 
     /**
