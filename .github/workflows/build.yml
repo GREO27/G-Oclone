@@ -59,8 +59,9 @@ jobs:
       - name: Decode exact app icon
         run: |
           mkdir -p app/src/main/res/drawable-xxxhdpi
-          base64 -d ci/ic_goclone_exact.png.b64 > app/src/main/res/drawable-xxxhdpi/ic_goclone_exact.png
-          ls -l app/src/main/res/drawable-xxxhdpi/ic_goclone_exact.png
+          base64 -d ci/ic_launcher_foreground.png.b64 > app/src/main/res/drawable-xxxhdpi/ic_launcher_foreground.png
+          base64 -d ci/ic_launcher_background.png.b64 > app/src/main/res/drawable-xxxhdpi/ic_launcher_background.png
+          ls -l app/src/main/res/drawable-xxxhdpi/ic_launcher_foreground.png app/src/main/res/drawable-xxxhdpi/ic_launcher_background.png
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
