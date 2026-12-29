@@ -11,8 +11,8 @@ android {
         applicationId "go.oclone"
         minSdk rootProject.ext.minSdk
         targetSdk rootProject.ext.targetSdkVersion
-        versionCode 2751
-        versionName "0.5.37"
+        versionCode 2752
+        versionName "0.6.0"
 
         ndk {
             abiFilters 'arm64-v8a'

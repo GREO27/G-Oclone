@@ -9,8 +9,8 @@
     <application
         android:name=".CloneApp"
         android:allowBackup="false"
-        android:icon="@mipmap/ic_goclone_exact"
-        android:roundIcon="@mipmap/ic_goclone_exact_round"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher_round"
         android:label="G'Oclone"
         android:supportsRtl="true"
         android:usesCleartextTraffic="false"
